@@ -2,13 +2,14 @@
 
     mpirun -n 4 python -m hfperf.parallel.mpi_fock benzene
     mpirun -n 4 python -m hfperf.parallel.mpi_fock benzene --dist block      # load-imbalance demo
+    mpirun -n 4 python -m hfperf.parallel.mpi_fock benzene --dist lpt        # cost-model balancing
     mpirun -n 2 python -m hfperf.parallel.mpi_fock c2h4 --threads 2         # hybrid: ranks x threads
     srun python -m hfperf.parallel.mpi_fock naphthalene --json out.json     # on a cluster
 
 Scheme (replicated data, distributed work - the classic "parallel direct SCF"):
   * every rank holds the whole basis, density D and the result J, K (N x N each: small);
   * the unique pair rows ij are split among ranks (--dist cyclic | block | weighted, see
-    distribute.py); each rank computes only the quartets (ij|kl), kl <= ij, of its rows with
+    distribute.py; lpt = cost model); each rank computes only the quartets (ij|kl), kl <= ij, of its rows with
     the compiled integral-direct kernel (DirectJK, C++ or Rust; --threads per rank) and
     scatters them into PARTIAL J and K;
   * one MPI_Allreduce sums the partial J/K of all ranks (2 N^2 doubles per iteration);
@@ -34,7 +35,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .distribute import SCHEMES, distribute
+from .distribute import SCHEMES, distribute, pair_cost_model
 
 
 def make_engine(engine, funcs, rows, tol, store, threads):
@@ -73,7 +74,12 @@ def run(molname, dist="cyclic", engine="cpp", threads=1, store=False, tol=1e-12,
     n = len(funcs)
     nocc = mol.n_electrons // 2
     npair = n * (n + 1) // 2
-    rows = distribute(npair, size, rank, dist)
+    costs = None
+    if dist == "lpt":
+        from ..basis import pack_basis
+        b = pack_basis(funcs)
+        costs = pair_cost_model(b["lmn"], b["offsets"])
+    rows = distribute(npair, size, rank, dist, costs)
 
     t0 = MPI.Wtime()
     djk, build = make_engine(engine, funcs, rows, tol, store, threads)

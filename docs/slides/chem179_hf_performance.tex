@@ -1,0 +1,1345 @@
+\documentclass[handout,aspectratio=169]{beamer}
+
+\usetheme{AnnArbor}
+\usecolortheme{orchid}
+\usefonttheme{professionalfonts}
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{navigation symbols}{}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,bm,braket}
+\usepackage{booktabs,array,tabularx}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage{hyperref}
+\usepackage{perpage}
+\MakePerPage{footnote}
+\usepackage{listings}
+
+\definecolor{deepviolet}{RGB}{74,42,115}
+\definecolor{softviolet}{RGB}{238,232,247}
+\definecolor{photogreen}{RGB}{35,126,96}
+\setbeamercolor{structure}{fg=deepviolet}
+\setbeamercolor{alerted text}{fg=photogreen}
+
+% pastel accents for diagrams (same palette as the repo figures)
+\definecolor{pblue}{RGB}{160,196,234}
+\definecolor{pgreen}{RGB}{168,214,160}
+\definecolor{ppink}{RGB}{240,180,208}
+\definecolor{porange}{RGB}{250,210,150}
+\definecolor{pred}{RGB}{243,168,152}
+\definecolor{plilac}{RGB}{198,180,228}
+\definecolor{pteal}{RGB}{140,212,192}
+\definecolor{codebg}{RGB}{247,245,251}
+
+\newcommand{\ul}[2]{\href{#1}{\textcolor{blue}{\underline{#2}}}}
+\newcommand{\placeholder}[1]{%
+  \fcolorbox{deepviolet}{softviolet}{%
+    \parbox[c][0.23\textheight][c]{0.88\linewidth}{\centering\color{deepviolet}\textbf{#1}}}}
+\newcommand{\source}[2]{\vfill{\tiny Source: \ul{#1}{#2}}}
+% live command shown on the frame (handout mode has no speaker notes)
+\newcommand{\live}[1]{\par\vfill\noindent{\scriptsize\colorbox{softviolet}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\raggedright\textcolor{deepviolet}{\textbf{live:}}~\texttt{\detokenize{#1}}}}}\par}
+\newcommand{\data}[1]{{\tiny Data: \texttt{\detokenize{#1}}}}
+
+\lstset{basicstyle=\ttfamily\scriptsize,backgroundcolor=\color{codebg},
+  keywordstyle=\color{deepviolet}\bfseries,commentstyle=\color{photogreen},
+  frame=single,rulecolor=\color{plilac},columns=fullflexible,keepspaces=true,
+  showstringspaces=false,aboveskip=2pt,belowskip=2pt,xleftmargin=2pt,xrightmargin=2pt}
+
+\AtBeginSection[]{
+  \begin{frame}{}
+    \tableofcontents[currentsection,hideothersubsections]
+  \end{frame}
+}
+
+\author[Zexuan Wei]{Zexuan Wei}
+\institute[Brandeis]{Brandeis University}
+\title[Where Does the Time Go in HF?]{From Python Loops to GPUs:\\ Where Does the Time Go in Hartree--Fock?}
+\subtitle{Chem179 -- Theory \& Computational Chemistry Seminar}
+\date[Fall 2026]{Fall 2026}
+
+\begin{document}
+
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ----------------------------------------------------------------
+\begin{frame}{The Plan: One Molecule, Six Versions of the Same Code}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.58\textwidth}
+\scriptsize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}clll@{}}
+\toprule
+Stage & Idea & Backend flag & Session\\
+\midrule
+0 & Python loops & \texttt{-{}-backend naive} & 1\\
+1 & NumPy + algorithmic tricks & \texttt{-{}-backend numpy} & 1\\
+2 & Compiled kernel (C++ / Rust) & \texttt{cpp}, \texttt{rust} & 2\\
+3 & Profiling and counters & \texttt{hfperf.profiling} & 2\\
+4 & Threads and MPI & \texttt{cpp-omp}, \texttt{rust-rayon} & 3\\
+5 & GPU & \texttt{-{}-backend gpu} & 3\\
+\bottomrule
+\end{tabular}
+\end{column}
+\begin{column}{0.38\textwidth}
+\small
+\begin{block}{Same physics everywhere}
+RHF/6-31G*, McMurchie--Davidson integrals.
+Every stage reproduces the PySCF energy to $\sim 5\times10^{-12}$\,E$_h$.
+\end{block}
+\begin{alertblock}{Switching stages}
+All stages coexist: a stage is a command-line flag, not a git checkout.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf h2o --backend numpy}
+\end{frame}
+
+\begin{frame}{Before We Start: Your Laptop}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.50\textwidth}
+\small
+\begin{block}{Set up (macOS, Linux, Windows via WSL)}
+\begin{itemize}
+  \item \texttt{pip install -e ".[dev]"}
+  \item \texttt{python tools/doctor.py} reports compilers, OpenMP, GPU
+  \item \texttt{make test} runs the fast checks
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\begin{alertblock}{Laptop vs.\ instructor demos}
+\begin{itemize}
+  \item Laptop: stages 0--3, threads, \texttt{mpirun -n 4}
+  \item Instructor demo: 32-core node and 2-node MPI on Pete; A100/L40S GPU on Sooner
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\vspace{0.4em}
+\footnotesize Reference CPU numbers: one core of a Xeon Gold 6226R (Pete) unless noted; thread and MPI numbers: Gold 6130F nodes.
+Single runs, expect $\sim$10--15\,\% noise.
+\live{python tools/doctor.py}
+\end{frame}
+
+% ================================================================
+\section{Session 1: Why Is My Code Slow?}
+
+\subsection{A cost model for RHF}
+
+\begin{frame}{Where Can the Time Go in an SCF Calculation?}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.50\textwidth}
+\small
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{block}{One SCF iteration}
+\[
+F_{\mu\nu}=H_{\mu\nu}+\sum_{\lambda\sigma}D_{\lambda\sigma}\Big[(\mu\nu|\lambda\sigma)-\tfrac12(\mu\lambda|\nu\sigma)\Big]
+\]
+\[
+\mathbf F\mathbf C=\mathbf S\mathbf C\bm\varepsilon
+\]
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\footnotesize
+\begin{alertblock}{Cost with $N$ basis functions}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Kernel & Cost \\
+\midrule
+ERIs $(\mu\nu|\lambda\sigma)$ & $\mathcal O(N^4)$ integrals \\
+J/K build & $\mathcal O(N^4)$ multiply-adds \\
+Diagonalization & $\mathcal O(N^3)$ \\
+Matrix multiply & $\mathcal O(N^3)$ \\
+S, T, V & $\mathcal O(N^2)$ \\
+\bottomrule
+\end{tabular}
+\end{alertblock}
+\end{column}
+\end{columns}
+\vspace{0.4em}
+\begin{center}
+\small\textbf{Prediction: the ERIs dominate. We will check that prediction with a stopwatch at every stage.}
+\end{center}
+\end{frame}
+
+\begin{frame}{Counting the Work}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.50\textwidth}
+\small
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{block}{H$_2$O / 6-31G*: $N=19$}
+\[
+N^4 = 19^4 = 130{,}321 \text{ integrals}
+\]
+Each contracted integral is a sum over primitive Gaussians and Hermite expansions:
+thousands of floating-point operations (FLOPs).
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\begin{alertblock}{Two ways to go faster}
+\begin{enumerate}
+  \item Do \textbf{less work} (algorithm).
+  \item Do the same work \textbf{faster per operation} (hardware: memory, compiler, cores).
+\end{enumerate}
+\end{alertblock}
+\end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+\footnotesize Benzene has $N=102$ and naphthalene $N=166$: the same code must cover a $(166/19)^4\approx 5800\times$ larger ERI count.
+\end{center}
+\end{frame}
+
+\subsection{Stage 0: Python loops}
+
+\begin{frame}[fragile]{Stage 0: The Textbook in Python Loops}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.52\textwidth}
+\begin{lstlisting}[language=Python]
+for i in range(n):
+  for j in range(n):
+    for k in range(n):
+      for l in range(n):
+        G[i,j,k,l] = eri(basis[i], basis[j],
+                         basis[k], basis[l])
+\end{lstlisting}
+\vspace{0.2em}
+{\scriptsize Schematic of \texttt{backends/naive}: every integral is a Python function call over primitives.}
+\end{column}
+\begin{column}{0.44\textwidth}
+\small
+\begin{block}{Why start here?}
+\begin{itemize}
+  \item Readable: maps 1:1 onto the equations.
+  \item Correct: the reference for all later stages.
+  \item Slow: our baseline stopwatch.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\live{python -m hfperf h2 --backend naive}
+\end{frame}
+
+\begin{frame}{Stage 0 Timings: 1 Core, Xeon Gold 6226R}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Molecule & $N$ & Total (s) & ERI (s) & ERI share\\
+\midrule
+H$_2$O & 19 & 152 & 150 & 99\,\%\\
+NH$_3$ & 21 & 211 & 208 & 99\,\%\\
+CH$_4$ & 23 & 274 & 271 & 99\,\%\\
+C$_2$H$_4$ & 38 & 3258 & 3238 & 99\,\%\\
+\bottomrule
+\end{tabular}
+\vspace{0.3em}
+
+\data{results/naive/naive_baseline.csv}\\
+{\tiny The unified sweep re-ran H$_2$O: 154 s.}
+\end{column}
+\begin{column}{0.40\textwidth}
+\small
+\begin{block}{What we learn}
+\begin{itemize}
+  \item The cost model was right: ERIs are 99\,\%.
+  \item ERI time grows as $\sim N^{4.5}$.
+  \item Doubling $N$ (H$_2$O$\to$C$_2$H$_4$): 21$\times$ longer.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\live{python -m hfperf.profiling h2 --backend naive --mode cprofile}
+\end{frame}
+
+\subsection{The memory hierarchy}
+
+\begin{frame}{A CPU Is Fast; Getting Data to It Is Not}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.58\textwidth}
+\centering
+\begin{tikzpicture}[x=0.85cm,y=0.62cm,font=\scriptsize]
+  \foreach \y/\w/\c/\name/\sz in {
+      4/1.2/pred/Registers/{a few kB, per core},
+      3/2.0/porange/L1d cache/{32 KB per core},
+      2/2.8/pgreen/L2 cache/{1 MB per core},
+      1/3.6/pteal/L3 cache/{22 MB shared per socket},
+      0/4.4/pblue/DRAM (main memory)/{GBs; STREAM 13.7 GB/s}}{
+    \fill[\c,draw=deepviolet!60] (-\w/2-0.4,\y) -- (\w/2+0.4,\y) -- (\w/2,\y+0.92) -- (-\w/2,\y+0.92) -- cycle;
+    \node[text=black] at (0,\y+0.46) {\textbf{\name}};
+    \node[anchor=west,text=black!75] at (2.75,\y+0.46) {\sz};
+  }
+  \draw[-{Latex[length=2mm]},deepviolet,thick] (-3.0,0.2) -- (-3.0,4.7)
+       node[midway,rotate=90,above] {faster, smaller};
+\end{tikzpicture}
+
+{\tiny Sizes: \texttt{lscpu}, Pete Gold 6226R. Bandwidth: STREAM triad, 1 core (\texttt{results/memory/machine\_v3.json}).}
+\end{column}
+\begin{column}{0.38\textwidth}
+\small
+\begin{block}{Rule of thumb}
+Each level down is larger and slower.
+Typical latencies range from a few cycles (L1) to hundreds of cycles (DRAM) -- order-of-magnitude guide, not measured here.
+\end{block}
+\begin{alertblock}{Consequence}
+Code that reuses data while it sits in cache runs fast; code that streams data from DRAM waits.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Two Ceilings: Compute and Memory Bandwidth}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.50\textwidth}
+\small
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{block}{Measured on one 6226R core}
+\begin{itemize}
+  \item FMA peak: \textbf{117 GFLOP/s}
+  \item DRAM bandwidth: \textbf{13.7 GB/s}
+\end{itemize}
+\end{block}
+\begin{block}{Arithmetic intensity $I$}
+\[
+I=\frac{\text{FLOPs}}{\text{bytes from memory}}
+\]
+\[
+P\le\min(117,\;13.7\,I)\ \text{GFLOP/s}
+\]
+\end{block}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\begin{alertblock}{Roofline}
+Below $I\approx 117/13.7\approx 8.5$ FLOP/byte, memory limits the speed, not arithmetic.
+\vspace{0.3em}
+
+The J/K contraction has $I\approx0.25$ FLOP/byte and reaches $\sim$3.2 GFLOP/s:
+it is \textbf{bandwidth-bound}.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\subsection{The matmul ladder and BLAS}
+
+\begin{frame}[fragile]{The Matmul Ladder: Same $N^3$ Arithmetic, Different Order}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.46\textwidth}
+\begin{lstlisting}[language=C]
+// ijk: B is read column-wise (stride N)
+for (i) for (j) for (k)
+  C[i][j] += A[i][k] * B[k][j];
+// ikj: unit stride in the inner loop
+for (i) for (k) for (j)
+  C[i][j] += A[i][k] * B[k][j];
+\end{lstlisting}
+\end{column}
+\begin{column}{0.50\textwidth}
+\footnotesize
+\begin{block}{GFLOP/s, one core}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Version & GFLOP/s\\
+\midrule
+Python loops (any order) & $\sim$0.026\\
+C, ijk ($N=2048$) & 0.3\\
+C, ikj / 64$\times$64 blocked & 4--10\\
+OpenBLAS dgemm ($N=2048$) & 95\\
+FMA peak & 117\\
+\bottomrule
+\end{tabular}
+\end{block}
+\end{column}
+\end{columns}
+\live{cd benchmarks/matmul && make && python c_ladder.py}
+\end{frame}
+
+\begin{frame}{The Matmul Ladder on the Roofline}
+\centering
+\includegraphics[width=\linewidth,height=0.62\textheight,keepaspectratio]{figures/fig_matmul_roofline.png}
+\par\smallskip
+\small At $N=256$ Python loops and OpenBLAS differ by \textbf{2088$\times$}.
+J/K sits on the memory roof; dgemm sits near the compute roof.
+\par
+\data{results/memory/py_ladder.csv, c_ladder.csv}
+\end{frame}
+
+\begin{frame}{Why NumPy/BLAS Wins}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{What dgemm does that our loops do not}
+\begin{itemize}
+  \item Blocks the matrices so tiles stay in L1/L2.
+  \item Uses SIMD: 8 doubles per AVX-512 instruction.
+  \item Two FMA units: 32 FLOPs per cycle per core.
+  \item Hand-tuned for each CPU family.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{Lesson for chemists}
+Write the expensive step as a call into a library (\texttt{A @ B}, \texttt{np.einsum}, \texttt{scipy.linalg.eigh}).
+\vspace{0.3em}
+
+The loop order in Python does not matter ($\sim$0.026 GFLOP/s in every order):
+interpreter overhead hides the memory effect.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{cd benchmarks/matmul && python py_ladder.py}
+\end{frame}
+
+\subsection{Stage 1: algorithmic tricks in NumPy}
+
+\begin{frame}{Trick 1: 8-Fold Permutational Symmetry}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\small
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{block}{Real orbitals}
+\[
+(ij|kl)=(ji|kl)=(ij|lk)=(ji|lk)
+\]
+\[
+=(kl|ij)=(lk|ij)=(kl|ji)=(lk|ji)
+\]
+Compute only $i\ge j$, $k\ge l$, $(ij)\ge(kl)$.
+\end{block}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{alertblock}{H$_2$O, $N=19$}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Integrals evaluated & \\
+\midrule
+Full $N^4$ & 130{,}321\\
+Unique (8-fold) & 18{,}145\\
+\bottomrule
+\end{tabular}
+\vspace{0.3em}
+
+ERI time: 150 s $\to$ 21.6 s.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf.backends.numpy_opt.bench --molecules h2o --rungs R1 R2 R3 R4 R5}
+\end{frame}
+
+\begin{frame}{Tricks 2--5: Shells, Screening, Boys Table, Vectorization}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\footnotesize
+\begin{block}{Shell-pair reuse}
+A $d$ shell has 6 functions sharing exponents and center: compute the
+Hermite coefficients once per shell pair, reuse them for all components.
+\end{block}
+\begin{block}{Schwarz screening}
+$|(ij|kl)|\le\sqrt{(ij|ij)}\sqrt{(kl|kl)}$: skip quartets below $10^{-12}$.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\footnotesize
+\begin{block}{Boys function table}
+Replace special-function calls by a precomputed table, Taylor expansion and downward recursion.
+\end{block}
+\begin{block}{Vectorize over primitives}
+Let NumPy loop over primitive pairs inside compiled code instead of the interpreter.
+\end{block}
+\end{column}
+\end{columns}
+\vspace{0.2em}
+\begin{center}
+\small Each rung R0--R5 can be benchmarked on its own (\texttt{numpy\_opt.bench -{}-rungs}), so the gain of each idea is measured separately.
+\end{center}
+\end{frame}
+
+\begin{frame}{The ERI Ladder: 150 s $\to$ 0.24 s for H$_2$O}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.60\textwidth}
+\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Rung & Added idea & H$_2$O ERI (s) & C$_2$H$_4$ ERI (s)\\
+\midrule
+R0 & full $N^4$, naive integrals & 150.1 & 3353\\
+R1 & + 8-fold symmetry & 21.6 & 441\\
+R2 & + shell-pair reuse & 1.02 & 13.0\\
+R3 & + Schwarz screening & 0.81 & 13.0\\
+R4 & + Boys table & 0.80 & 8.2\\
+R5 & + vectorized primitives & 0.24 & 3.5\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/memory/eri_ladder.csv}
+\end{column}
+\begin{column}{0.36\textwidth}
+\small
+\begin{alertblock}{Biggest single gain}
+Shell-pair reuse: 21$\times$ (H$_2$O) to 34$\times$ (C$_2$H$_4$).
+\end{alertblock}
+\begin{block}{Surprise}
+Schwarz screening skips $\sim$0 quartets for these small, compact molecules.
+It pays off only for large systems.
+\end{block}
+\end{column}
+\end{columns}
+\live{python -m hfperf h2o --backend numpy}
+\end{frame}
+
+\begin{frame}{Session 1: Take-Home Messages}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{Measure, then model}
+\begin{itemize}
+  \item The $N^4$ ERI step is 99\,\% of the naive code.
+  \item Python loops: $\sim$0.026 GFLOP/s vs.\ 117 GFLOP/s peak.
+  \item Memory bandwidth (13.7 GB/s) is a second ceiling.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{Order of attack}
+\begin{enumerate}
+  \item Do less work (symmetry, reuse): 620$\times$ for H$_2$O ERIs.
+  \item Hand the dense algebra to BLAS/LAPACK.
+  \item Only then: compile, parallelize (Sessions 2--3).
+\end{enumerate}
+\end{alertblock}
+\end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+\footnotesize 620$\times$ = 150.1 s / 0.24 s (rungs R0 $\to$ R5).
+\end{center}
+\end{frame}
+
+% ================================================================
+\section{Session 2: Compiled Kernels and Measurement}
+
+\subsection{Stage 2: replace one function}
+
+\begin{frame}{Why Is a Python Multiply So Expensive?}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{\texttt{a * b} in Python}
+\begin{enumerate}
+  \item Look up the types of \texttt{a} and \texttt{b}.
+  \item Find the right \texttt{\_\_mul\_\_}.
+  \item Allocate a new float object for the result.
+  \item Reference counting and later garbage collection.
+\end{enumerate}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{\texttt{a * b} in C++ or Rust}
+One machine instruction on registers.
+\vspace{0.3em}
+
+Same algorithm, compiled:
+\textbf{48$\times$} faster in C++ and \textbf{76--84$\times$} in Rust.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Keep the Driver in Python, Compile Only the Hot Kernel}
+\centering
+\begin{tikzpicture}[font=\small,
+   box/.style={draw=deepviolet!70,rounded corners=3pt,align=center,minimum height=1.2cm,text width=3.0cm},
+   arr/.style={-{Latex[length=2.5mm]},thick,deepviolet}]
+  \node[box,fill=pblue!60] (py) {\textbf{Python driver}\\ \footnotesize SCF loop, DIIS, NumPy arrays};
+  \node[box,fill=softviolet,right=1.5cm of py,text width=2.6cm] (bind) {\textbf{Binding layer}\\ \footnotesize pybind11 (C++)\\ PyO3 (Rust)};
+  \node[box,fill=pgreen!70,right=1.5cm of bind] (k) {\textbf{Compiled kernel}\\ \footnotesize ERI, J/K};
+  \draw[arr] ([yshift=3mm]py.east) -- node[above,font=\scriptsize]{arrays} ([yshift=3mm]bind.west);
+  \draw[arr] ([yshift=3mm]bind.east) -- node[above,font=\scriptsize]{pointers} ([yshift=3mm]k.west);
+  \draw[arr] ([yshift=-3mm]k.west) -- node[below,font=\scriptsize]{tensor $G$} ([yshift=-3mm]bind.east);
+  \draw[arr] ([yshift=-3mm]bind.west) -- node[below,font=\scriptsize]{NumPy} ([yshift=-3mm]py.east);
+\end{tikzpicture}
+\vspace{0.6em}
+
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{What stays the same}
+Basis set, SCF logic, tests, energies: only the ERI and J/K functions change.
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{Release the GIL}
+The kernel runs without the Python lock, so threads can use it later (Session 3).
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python ext/cpp/build.py && python -m hfperf h2o --backend cpp}
+\end{frame}
+
+\begin{frame}[fragile]{C++ via pybind11}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.60\textwidth}
+\begin{lstlisting}[language=C++]
+PYBIND11_MODULE(HFCPP_MODNAME, m) {
+  m.def("eri_sym8",
+    [](DArr c, IArr l, IArr o, DArr e, DArr k,
+       double tol, bool reuse) {
+      hf::Basis B = make_basis(c, l, o, e, k);
+      DArr G = new_tensor(B.n);
+      hf::Sym8Stats st;
+      { py::gil_scoped_release nogil;
+        st = hf::eri_sym8(B, tol, reuse,
+                          G.mutable_data()); }
+      return py::make_tuple(G, st.computed,
+                            st.screened);
+    });
+}
+\end{lstlisting}
+{\tiny Abridged from \texttt{ext/cpp/hfcpp.cpp}.}
+\end{column}
+\begin{column}{0.36\textwidth}
+\small
+\begin{block}{Reading the binding}
+\begin{itemize}
+  \item NumPy arrays in, NumPy array out.
+  \item \texttt{gil\_scoped\_release}: other Python threads may run.
+  \item Built with \texttt{ext/cpp/build.py}.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\live{python -m hfperf h2o --backend cpp --opt eri_algorithm=naive}
+\end{frame}
+
+\begin{frame}[fragile]{Rust via PyO3}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.64\textwidth}
+\begin{lstlisting}[language=C,basicstyle=\ttfamily\tiny]
+#[pyfunction]
+fn eri_sym8<'py>(py: Python<'py>, /* basis arrays */
+                 screen: f64, reuse: bool, checked: bool)
+                 -> PyResult<...> {
+  let bs = basis!(centers, lmn, offsets, exps, coefs);
+  let (v, nc, ns) = py.allow_threads(||
+    match (reuse, checked) {
+      (false, _)    => eri::eri_sym8(&bs, screen),
+      (true, true)  => eri_tab::eri_sym8_tab::<true>(&bs, screen),
+      (true, false) => eri_tab::eri_sym8_tab::<false>(&bs, screen),
+    });
+  Ok((to4(py, bs.nbf(), v), nc, ns))
+}
+\end{lstlisting}
+{\tiny Abridged from \texttt{ext/rust/src/lib.rs}.}
+\end{column}
+\begin{column}{0.32\textwidth}
+\small
+\begin{block}{Same pattern}
+\begin{itemize}
+  \item \texttt{allow\_threads} = release the GIL.
+  \item \texttt{checked} toggles bounds checks at compile time.
+  \item Built with \texttt{maturin develop -{}-release}.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\live{cd ext/rust && maturin develop --release && cd ../.. && python -m hfperf h2o --backend rust}
+\end{frame}
+
+\begin{frame}{C++ and Rust: What Compiling Buys}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.55\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lr@{}}
+\toprule
+H$_2$O ERI step & Time\\
+\midrule
+Python, naive algorithm (6130F) & 193.5 s\\
+C++, same naive algorithm (6130F) & 4.03 s\\
+C++, 8-fold symmetry + shell-pair reuse & 0.054 s\\
+\midrule
+Rust, same algorithm vs.\ Python & 76--84$\times$\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/cpp/scf.csv, results/rust/summary_eri_seconds.csv}
+\end{column}
+\begin{column}{0.41\textwidth}
+\small
+\begin{block}{Two separate factors}
+Compiling: $\sim$50--80$\times$ (same algorithm).
+\vspace{0.2em}
+
+Algorithm on top of compiling: another $\sim$75$\times$ (4.03 s $\to$ 0.054 s).
+\end{block}
+\begin{alertblock}{They multiply}
+Neither replaces the other.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Compiler Flags Matter Less Than You Think}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Flags (C++, H$_2$O ERI, 6130F) & naive (s) & sym8 (s)\\
+\midrule
+\texttt{-O0} & 6.10 & 0.124\\
+\texttt{-O2} & 4.20 & 0.049\\
+\texttt{-O3} & 3.91 & 0.052\\
+\texttt{-O3 -march=native} & 4.09 & 0.056\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/cpp/flags.csv}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{block}{Reading the table}
+\begin{itemize}
+  \item \texttt{-O0}$\to$\texttt{-O2}: only 1.45$\times$ for the naive kernel.
+  \item \texttt{-march=native}: $\sim$no gain.
+  \item Rust \texttt{target-cpu=native}: no gain either.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Compare}
+Language: 48$\times$. Algorithm: 75$\times$.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Safety Has a Price: Bounds Checks in Rust}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ERI (portable build) & checked (s) & unchecked (s) & ratio\\
+\midrule
+H$_2$O & 0.134 & 0.080 & 1.68\\
+C$_2$H$_4$ & 1.72 & 1.08 & 1.59\\
+benzene & 92.2 & 56.7 & 1.62\\
+naphthalene & 497 & 305 & 1.63\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/rust/safety_bounds_checks.csv}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{block}{ERI inner loop}
+Every \texttt{v[i]} checks \texttt{i < len}: $\sim$1.6$\times$ slower.
+\end{block}
+\begin{alertblock}{But in J/K}
+Safe iterators (\texttt{zip}, \texttt{fold}) were the fastest variant: the compiler proves the bounds once.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf h2o --backend rust --opt linalg=naive --opt onee=naive}
+\end{frame}
+
+\subsection{Stage 3: profiling}
+
+\begin{frame}{Measure First: Profiling Tools}
+\scriptsize
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\textwidth}{>{\bfseries}p{0.15\textwidth}X p{0.36\textwidth}}
+\toprule
+Tool & Answers & Command\\
+\midrule
+built-in timers & wall/CPU time and share per kernel & \texttt{python -m hfperf.profiling h2o -{}-backend numpy}\\
+cProfile & which Python functions take the time & \texttt{-{}-mode cprofile}\\
+line\_profiler & which lines inside a hot function & \texttt{kernprof -lv -m hfperf h2}\\
+scalene & Python vs.\ native time and memory per line & \texttt{scalene -{}-cli -m hfperf h2o}\\
+py-spy & flame graph of a running program, no code change & \texttt{py-spy record -o flame.svg -{}- python -m hfperf h2o}\\
+perf stat & cycles, IPC, cache misses (Linux) & \texttt{tools/perf\_stat.sh benzene cpp out.csv}\\
+\bottomrule
+\end{tabularx}
+\par\medskip
+\small \texttt{-{}-mode memory} slows Python code 2--4$\times$: never take timings from it.
+\live{python tools/bench_sweep.py tools/sweeps/local_demo.json --out results/my_laptop}
+\end{frame}
+
+\begin{frame}{Speed Up One Kernel and the Next One Takes Over}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{figures/fig_stages_b.png}
+\end{column}
+\begin{column}{0.40\textwidth}
+\footnotesize
+\begin{block}{C$_2$H$_4$, one core}
+C++ ERI + J/K only: 5.65 s, of which
+\begin{itemize}
+  \item diagonalization (Jacobi) 50\,\%
+  \item matrix multiply 17\,\%
+  \item ERI 13\,\%
+\end{itemize}
+\end{block}
+\begin{alertblock}{Fix}
+Use LAPACK for the eigensolver (Rust row): 1.74 s.
+\end{alertblock}
+\end{column}
+\end{columns}
+\data{results/sweep/sweep_pete_6226R.csv}
+\end{frame}
+
+\begin{frame}{Amdahl's Law}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.50\textwidth}
+\centering
+\begin{tikzpicture}[x=0.55cm,y=0.42cm,font=\scriptsize]
+  % x: log10(s) from 0 to 3 -> 0..6 ; y: speed-up 0..12 (linear)
+  \draw[->] (0,0) -- (6.6,0); \node at (3,-1.6) {kernel speed-up $s$ (log scale)};
+  \draw[->] (0,0) -- (0,11) node[above]{total speed-up};
+  \foreach \lx/\lab in {0/1,2/10,4/100,6/1000} \draw (\lx,0.1) -- (\lx,-0.15) node[below]{\lab};
+  \foreach \yv in {2,4,6,8,10} \draw (0.1,\yv) -- (-0.15,\yv) node[left]{\yv};
+  \draw[pblue,line width=1.4pt,domain=0:6,samples=60] plot (\x,{1/(0.5+0.5/pow(10,\x/2))});
+  \draw[porange,line width=1.4pt,domain=0:6,samples=60] plot (\x,{1/(0.1+0.9/pow(10,\x/2))});
+  \draw[pteal,line width=1.4pt,domain=0:6,samples=60] plot (\x,{min(10.8,1/(0.02+0.98/pow(10,\x/2)))});
+  \node[anchor=west] at (6.1,2.0) {$p=0.5$};
+  \node[anchor=west] at (6.1,9.9) {$p=0.9$};
+  \node[anchor=west] at (4.6,10.6) {$p=0.98$};
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.46\textwidth}
+\small
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{block}{Fraction $p$ of the run sped up by $s$}
+\[
+S=\frac{1}{(1-p)+p/s}\;\xrightarrow{s\to\infty}\;\frac{1}{1-p}
+\]
+\end{block}
+\begin{alertblock}{Lesson}
+With $p=0.9$ the total speed-up never exceeds 10, however fast the kernel becomes.
+\end{alertblock}
+{\tiny Curves are the formula, not measurements ($p=0.98$ clipped at the top).}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Benzene, One Core per Stage (Unified Sweep)}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Stage (backend) & cores & benzene SCF (s)\\
+\midrule
+1 NumPy + tricks (\texttt{numpy}) & 1 & 111\\
+2 C++ ERI + J/K only (\texttt{cpp}) & 1 & 151\\
+2 Rust + LAPACK (\texttt{rust}) & 1 & 92.5\\
+4 C++ OpenMP (\texttt{cpp-omp}) & 32 & 2.83\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/sweep/sweep_pete_6226R.csv}
+\end{column}
+\begin{column}{0.40\textwidth}
+\small
+\begin{block}{Why is C++ slower than NumPy?}
+77 s of the 151 s are spent in the hand-written Jacobi diagonalization.
+\end{block}
+\begin{alertblock}{Lesson}
+A compiled ERI does not make a fast program: profile the \emph{whole} SCF.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf.profiling c2h4 --backend cpp}
+\end{frame}
+
+\begin{frame}{Hardware Counters: Why Is NumPy Slower on the Same Integrals?}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Run (\texttt{perf stat}) & IPC & L1d miss \% & LLC misses (M)\\
+\midrule
+benzene, NumPy & 1.56 & 4.96 & 190.9\\
+benzene, Rust & 3.08 & 0.19 & 1.8\\
+C$_2$H$_4$, C++ & 2.67 & 0.28 & 0.2\\
+C$_2$H$_4$, C++ naive & 2.24 & 0.05 & 0.2\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/sweep/perf_counters.csv}
+\end{column}
+\begin{column}{0.42\textwidth}
+\footnotesize
+\begin{block}{IPC = instructions per cycle}
+NumPy streams large temporary arrays through DRAM; the Rust loop keeps its working set in L1.
+\end{block}
+\begin{alertblock}{Fewer instructions, not better hardware use}
+C++ naive vs.\ C++ (shell-pair reuse) on C$_2$H$_4$: $\sim$12$\times$ more cycles at similar IPC.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{tools/perf_stat.sh benzene rust out.csv}
+\end{frame}
+
+\begin{frame}{Session 2: Take-Home Messages}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{Compiled kernels}
+\begin{itemize}
+  \item Replace one function, keep the Python driver.
+  \item Same algorithm: 48$\times$ (C++), 76--84$\times$ (Rust).
+  \item Flags: small effect. Bounds checks: 1.6$\times$ in the ERI loop.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{Measurement}
+\begin{itemize}
+  \item Amdahl: the bottleneck moves (C$_2$H$_4$: diag 50\,\%).
+  \item Use libraries for linear algebra (5.65 s $\to$ 1.74 s).
+  \item Counters (IPC, cache misses) explain \emph{why}.
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+% ================================================================
+\section{Session 3: Parallel CPUs and GPUs}
+
+\subsection{Threads vs.\ processes}
+
+\begin{frame}{Threads Share Memory; Processes Do Not}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\centering
+\begin{tikzpicture}[font=\scriptsize,
+   core/.style={draw=deepviolet!60,fill=porange!70,minimum width=0.8cm,minimum height=0.5cm,rounded corners=2pt},
+   mem/.style={draw=deepviolet!60,fill=pblue!50,minimum height=0.6cm,rounded corners=2pt}]
+  % threads
+  \node[font=\small\bfseries] at (1.6,2.3) {Threads};
+  \foreach \i in {0,1,2,3} \node[core] (t\i) at (\i*1.05,1.4) {T\i};
+  \node[mem,minimum width=4.0cm] (m) at (1.6,0.2) {one shared ERI tensor};
+  \foreach \i in {0,1,2,3} \draw[-{Latex[length=1.6mm]},deepviolet] (t\i.south) -- (t\i.south |- m.north);
+  % processes
+  \node[font=\small\bfseries] at (6.0,2.3) {Processes};
+  \foreach \i in {0,1,2} {
+    \node[core] (p\i) at (4.85+\i*1.15,1.4) {P\i};
+    \node[mem,minimum width=1.0cm,fill=pgreen!60] (q\i) at (4.85+\i*1.15,0.2) {copy};
+    \draw[-{Latex[length=1.6mm]},deepviolet] (p\i.south) -- (q\i.north);
+  }
+  \draw[dashed,deepviolet!60] (3.95,-0.3) -- (3.95,2.5);
+\end{tikzpicture}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{block}{Python's GIL}
+Only one thread runs Python bytecode at a time.
+Threads help only when the work runs in compiled code that releases the GIL.
+\end{block}
+\begin{alertblock}{Processes}
+Avoid the GIL but must start up and copy (or pickle) data.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Python Counterexample: Threads Slow Down, Spawn Pays Start-Up}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.40\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{figures/fig_parallel_b.png}
+\end{column}
+\begin{column}{0.56\textwidth}
+\small
+\begin{block}{C$_2$H$_4$ ERI with Python workers (6130F)}
+\begin{itemize}
+  \item \textbf{threads}: slower than serial (GIL).
+  \item \textbf{spawn} pool: 40 s start-up for 32 workers.
+  \item \textbf{fork}: works, but results must travel back through pipes.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Takeaway}
+Parallelize inside the compiled kernel, not around Python code.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf.parallel.mp_eri c2h4 --kind thread --workers 1 2 4}
+\end{frame}
+
+\subsection{OpenMP and Rayon}
+
+\begin{frame}[fragile]{OpenMP: One Pragma Over the Quartet Loop}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.62\textwidth}
+\begin{lstlisting}[language=C++,basicstyle=\ttfamily\tiny]
+#pragma omp parallel reduction(+ : computed, screened)
+{
+  Scratch s;                    // private per thread
+  #pragma omp for schedule(runtime) nowait
+  for (int64_t ij = 0; ij < npair; ++ij)
+    for (int64_t kl = 0; kl <= ij; ++kl) {
+      if (P.Q[ij] * P.Q[kl] < tol) { ++screened; continue; }
+      const double v = quartet(P.pairs[ij], P.pairs[kl], s);
+      ++computed;
+      /* write v to its 8 symmetric positions in G */
+    }
+}
+\end{lstlisting}
+{\tiny Abridged from \texttt{ext/cpp/hfcpp.cpp}.}
+\end{column}
+\begin{column}{0.34\textwidth}
+\small
+\begin{block}{Things to notice}
+\begin{itemize}
+  \item Each thread writes distinct elements of $G$: no locks needed.
+  \item Row $ij$ has $ij{+}1$ quartets: work per row is uneven.
+  \item \texttt{schedule(runtime)} lets us try static vs.\ dynamic.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\live{python ext/cpp/build.py --openmp && OMP_NUM_THREADS=4 python -m hfperf c2h4 --backend cpp-omp}
+\end{frame}
+
+\begin{frame}{Scaling Is Decided by Load Balance (Benzene ERI, 6130F)}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.54\textwidth}
+\centering
+\begin{tikzpicture}[x=0.85cm,y=0.72cm,font=\scriptsize]
+  \draw[->] (0,0) -- (5.4,0); \node at (2.5,-0.75) {threads};
+  \draw[->] (0,0) -- (0,5.4) node[above]{speed-up};
+  \foreach \k/\lab in {0/1,1/2,2/4,3/8,4/16,5/32} {
+    \draw (\k,0.06) -- (\k,-0.1) node[below]{\lab};
+    \draw (0.06,\k) -- (-0.1,\k) node[left]{\lab};}
+  \draw[dotted,black!60] (0,0) -- (5,5) node[above,sloped,pos=0.8]{ideal};
+  % Amdahl fit, serial fraction 0.016 (results/parallel/amdahl.csv)
+  \draw[dashed,pblue!80!black,domain=0:5,samples=40] plot (\x,{ln(1/(0.016+0.984/pow(2,\x)))/ln(2)});
+  % measured, results/parallel/threads_eri.csv
+  \draw[plilac!90!black,line width=1.3pt] plot coordinates {(0,0) (1,{ln(2.0695)/ln(2)}) (2,{ln(4.1320)/ln(2)}) (3,{ln(7.8693)/ln(2)}) (4,{ln(14.8628)/ln(2)}) (5,{ln(24.9341)/ln(2)})};
+  \draw[pblue,line width=1.3pt] plot coordinates {(0,0) (1,{ln(1.9361)/ln(2)}) (2,{ln(3.8005)/ln(2)}) (3,{ln(7.2407)/ln(2)}) (4,{ln(13.0025)/ln(2)}) (5,{ln(21.1401)/ln(2)})};
+  \draw[pred,line width=1.3pt] plot coordinates {(0,0) (1,{ln(1.4782)/ln(2)}) (2,{ln(2.6252)/ln(2)}) (3,{ln(4.7508)/ln(2)}) (4,{ln(7.6553)/ln(2)}) (5,{ln(11.5676)/ln(2)})};
+  \foreach \yy/\c/\t in {4.95/plilac!90!black/{Rayon stealing: 24.9$\times$},
+                        4.25/pblue/{OpenMP dynamic: 21.1$\times$},
+                        3.45/pred/{OpenMP static: 11.6$\times$}}
+     \node[anchor=west,text=\c!80!black] at (5.1,\yy) {\t};
+\end{tikzpicture}
+\par\smallskip
+\data{results/parallel/threads_eri.csv}
+\end{column}
+\begin{column}{0.42\textwidth}
+\small
+\begin{block}{40.6 s $\to$ 1.92 s at 32 threads}
+Dynamic scheduling hands out rows as threads become free; static blocks give some threads far more quartets.
+\end{block}
+\begin{alertblock}{Dashed line}
+Amdahl fit to OpenMP dynamic: serial fraction 1.6\,\%.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf.parallel.scaling eri benzene --backend cpp-omp --threads 1 2 4 8 --opt schedule=static --opt chunk=0}
+\end{frame}
+
+\begin{frame}{Reductions: Private Copies Beat Atomics}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.50\textwidth}
+\small
+\begin{block}{Building $J$ and $K$ in parallel}
+Many quartets add into the same Fock element.
+\begin{itemize}
+  \item \textbf{atomic} add: correct, but 7$\times$ slower even at 1 thread.
+  \item \textbf{private} $J,K$ per thread, summed at the end: fastest.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Rayon}
+\texttt{fold}/\texttt{reduce} builds private copies by construction.
+\end{alertblock}
+\end{column}
+\begin{column}{0.46\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Benzene Fock build & speed-up at 32 threads\\
+\midrule
+C++ private copies & 22.2\\
+C++ atomics & 19.3\\
+Rust fold/reduce & 22.6\\
+Rust atomics & 22.6\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+{\tiny Speed-up is relative to each variant's own 1-thread time.}\\
+\data{results/parallel/amdahl.csv}
+\end{column}
+\end{columns}
+\live{python -m hfperf.parallel.scaling fock benzene --backend cpp-omp --threads 1 2 4 8 --opt accumulate=atomic --opt store=true}
+\end{frame}
+
+\begin{frame}{Amdahl and Karp--Flatt: Diagnosing a Scaling Curve}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.46\textwidth}
+\small
+\setlength{\abovedisplayskip}{3pt}
+\setlength{\belowdisplayskip}{3pt}
+\begin{block}{Karp--Flatt metric}
+From a measured speed-up $S$ on $p$ threads:
+\[
+e=\frac{1/S-1/p}{1-1/p}
+\]
+Constant $e$: true serial part.
+Growing $e$: overhead or imbalance.
+\end{block}
+\end{column}
+\begin{column}{0.50\textwidth}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Benzene ERI, $p=32$ & $S$ & $e$\\
+\midrule
+OpenMP dynamic & 21.1 & 0.017\\
+OpenMP static blocks & 11.6 & 0.057\\
+Rust, fixed blocks & 10.5 & 0.066\\
+Rayon work stealing & 24.9 & 0.009\\
+\bottomrule
+\end{tabular}
+\par\smallskip
+\data{results/parallel/amdahl.csv}
+\end{column}
+\end{columns}
+\vspace{0.4em}
+\begin{center}
+\small Same arithmetic, same cores: a 3--6$\times$ difference in $e$ comes from how the work is split.
+\end{center}
+\end{frame}
+
+\subsection{MPI across nodes}
+
+\begin{frame}{MPI: Many Processes, Explicit Messages}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.68\textheight,keepaspectratio]{figures/fig_parallel_c.png}
+\end{column}
+\begin{column}{0.40\textwidth}
+\footnotesize
+\begin{block}{Direct SCF (recompute ERIs)}
+Communication $<$1\,\% of the time; imbalance dominates. Block split: 49\,\% of the time waiting.
+\end{block}
+\begin{alertblock}{Stored-ERI SCF}
+Work per iteration is tiny: Allreduce takes 59--72\,\%, and 2 nodes are \emph{slower} than 1.
+\end{alertblock}
+{\tiny 1--2 Pete nodes only (6130F).}
+\end{column}
+\end{columns}
+\live{mpirun -n 4 python -m hfperf.parallel.mpi_fock benzene --dist block}
+\end{frame}
+
+\subsection{Stage 5: GPUs}
+
+\begin{frame}{GPUs: Thousands of Simple Threads}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{Why ERIs fit a GPU}
+\begin{itemize}
+  \item Millions of independent quartets: one GPU thread per quartet.
+  \item High arithmetic intensity: lots of FLOPs per byte.
+  \item Our CUDA kernel: McMurchie--Davidson, as on the CPU.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{What to watch}
+\begin{itemize}
+  \item Host$\leftrightarrow$device transfers (PCIe).
+  \item FP64 vs.\ FP32 throughput.
+  \item Work left on the CPU (Amdahl again).
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\vspace{0.3em}
+\begin{center}
+\footnotesize Laptop: \texttt{-{}-backend gpu} uses CuPy (NVIDIA), PyTorch MPS (Apple, FP32 only, untested) or a NumPy fallback.
+The CUDA ERI kernel is an instructor demo on a Sooner A100.
+\end{center}
+\live{python -m hfperf h2o --backend gpu --opt precision=fp64}
+\end{frame}
+
+\begin{frame}{GPU ERI: Benzene in 0.115 s}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.72\textheight,keepaspectratio]{figures/fig_gpu_a.png}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{A100, FP64}
+\begin{itemize}
+  \item Benzene ERI: 0.115 s vs.\ 47.7 s on one C++ core ($\sim$410$\times$).
+  \item Naphthalene ERI: 0.58 s.
+\end{itemize}
+\end{block}
+\begin{alertblock}{Small molecules}
+For H$_2$O the A100 is no faster than 32 CPU cores: launches and many tiny transfers dominate.
+\end{alertblock}
+\data{results/gpu/eri.csv}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{FP64 vs.\ FP32: Speed vs.\ Chemical Accuracy}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{figures/fig_gpu_b.png}
+\end{column}
+\begin{column}{0.40\textwidth}
+\footnotesize
+\begin{block}{Throughput gap FP64/FP32}
+A100: 2.2$\times$. L40S: 11$\times$.
+\end{block}
+\begin{block}{Pure FP32 SCF}
+Errors $5\times10^{-7}$--$9\times10^{-5}$\,E$_h$; 9 of 14 runs did not converge.
+\end{block}
+\begin{alertblock}{Mixed precision}
+FP32 ERIs with FP64 re-anchoring: errors $\le 4.5\times10^{-12}$\,E$_h$.
+\end{alertblock}
+\end{column}
+\end{columns}
+\live{python -m hfperf h2o --backend gpu --opt precision=mixed}
+\end{frame}
+
+\begin{frame}{Amdahl Strikes Again on the GPU}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.56\textwidth}
+\centering
+\includegraphics[width=\linewidth,height=0.70\textheight,keepaspectratio]{figures/fig_stages_b.png}
+\end{column}
+\begin{column}{0.40\textwidth}
+\small
+\begin{block}{C$_2$H$_4$ SCF on an A100}
+Total 0.133 s, of which 61\,\% is spent in the one-electron integrals that still run on the CPU.
+\end{block}
+\begin{alertblock}{Next step would be}
+Port S, T, V to the GPU -- the ERI is no longer the problem.
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\subsection{Summary}
+
+\begin{frame}{The Whole Journey: H$_2$O 154 s $\to$ 0.075 s}
+\centering
+\includegraphics[width=\linewidth,height=0.64\textheight,keepaspectratio]{figures/fig_stages_a.png}
+\par\smallskip
+\small Same physics, same energies (PySCF to $\sim5\times10^{-12}$\,E$_h$) at every stage.
+H$_2$O: 154 s (Python loops) $\to$ 0.075 s (C++ OpenMP, 32 cores).
+\par
+\data{results/sweep/sweep_pete_6226R.csv}
+\end{frame}
+
+\begin{frame}{What Production Codes Do}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{Integrals and algorithms}
+\begin{itemize}
+  \item \textbf{libcint} (PySCF): optimized Rys/Obara--Saika integral library.
+  \item \textbf{Density fitting}: $(\mu\nu|\lambda\sigma)\approx\sum_{PQ}(\mu\nu|P)(P|Q)^{-1}(Q|\lambda\sigma)$, 3-index instead of 4-index.
+  \item \textbf{Direct SCF}: recompute screened ERIs each iteration; never store $N^4$.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{GPU codes}
+\begin{itemize}
+  \item \textbf{GPU4PySCF}: GPU ERIs and density fitting for PySCF.
+  \item \textbf{TeraChem}: GPU-native electronic structure.
+\end{itemize}
+\end{alertblock}
+\begin{block}{Common thread}
+Every idea from these sessions -- symmetry, screening, cache reuse, load balance, mixed precision -- is used there.
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Take-Home Messages}
+\begin{columns}[c,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\small
+\begin{block}{Five rules}
+\begin{enumerate}
+  \item Measure before optimizing; re-measure after.
+  \item Do less work first (H$_2$O ERI ladder: 620$\times$).
+  \item Let libraries do linear algebra.
+  \item Compile only the hot kernel (48--84$\times$).
+  \item Parallelize the kernel; balance the load.
+\end{enumerate}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\small
+\begin{alertblock}{And always}
+\begin{itemize}
+  \item Amdahl: the bottleneck moves.
+  \item Memory, not FLOPs, often sets the limit.
+  \item Check the energy: speed without correctness is worthless (FP32: 9/14 not converged).
+\end{itemize}
+\end{alertblock}
+\end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{Caveats and Reproducibility}
+\small
+\begin{itemize}
+  \item Single-core numbers: Xeon Gold 6226R (Pete). Threads, MPI and the C++ 48$\times$ comparison: Gold 6130F nodes.
+  \item MPI was run on 1--2 nodes only.
+  \item Single runs: expect $\sim$10--15\,\% noise.
+  \item Apple MPS path and macOS build commands are untested.
+  \item Raw data: \texttt{results/*} in the repository; figures: \texttt{docs/figures/}.
+\end{itemize}
+\vspace{0.5em}
+\begin{center}
+Repository: \ul{https://github.com/MoriyaSuwako2524/CHEM179-PC}{github.com/MoriyaSuwako2524/CHEM179-PC}
+\end{center}
+\end{frame}
+
+\end{document}

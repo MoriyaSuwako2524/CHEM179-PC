@@ -1,0 +1,91 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341276",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "rows": [
+  {
+   "kind": "process",
+   "workers": 1,
+   "chunksize": 1,
+   "setup_s": 0.10305502219125628,
+   "n_tasks": 210,
+   "start_method": "spawn",
+   "initargs_pickle_bytes": 422642,
+   "pool_start_s": 1.330069093964994,
+   "map_s": 3.977555540157482,
+   "worker_compute_s": 3.755990215111524,
+   "result_bytes": 2487984,
+   "scatter_s": 0.3333059651777148,
+   "total_s": 5.743985621491447,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  },
+  {
+   "kind": "process",
+   "workers": 4,
+   "chunksize": 1,
+   "setup_s": 0.08219016715884209,
+   "n_tasks": 210,
+   "start_method": "spawn",
+   "initargs_pickle_bytes": 422642,
+   "pool_start_s": 4.938121501123533,
+   "map_s": 1.2013717289082706,
+   "worker_compute_s": 4.301454220665619,
+   "result_bytes": 2487984,
+   "scatter_s": 0.31710881600156426,
+   "total_s": 6.53879221319221,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  },
+  {
+   "kind": "process",
+   "workers": 16,
+   "chunksize": 1,
+   "setup_s": 0.07983179995790124,
+   "n_tasks": 210,
+   "start_method": "spawn",
+   "initargs_pickle_bytes": 422642,
+   "pool_start_s": 19.990004315972328,
+   "map_s": 0.4475203191395849,
+   "worker_compute_s": 5.3312132665887475,
+   "result_bytes": 2487984,
+   "scatter_s": 0.26749903801828623,
+   "total_s": 20.7848554730881,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  },
+  {
+   "kind": "process",
+   "workers": 32,
+   "chunksize": 1,
+   "setup_s": 0.07999134506098926,
+   "n_tasks": 210,
+   "start_method": "spawn",
+   "initargs_pickle_bytes": 422642,
+   "pool_start_s": 40.13378471811302,
+   "map_s": 0.3539223149418831,
+   "worker_compute_s": 6.314344101585448,
+   "result_bytes": 2487984,
+   "scatter_s": 0.27241010684520006,
+   "total_s": 40.84010848496109,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  }
+ ]
+}

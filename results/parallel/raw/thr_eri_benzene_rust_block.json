@@ -1,0 +1,307 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341270",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "label": "",
+ "argv": {
+  "kind": "eri",
+  "molecule": "benzene",
+  "backend": "rust-rayon",
+  "threads": [
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "opt": [
+   "mode=block"
+  ],
+  "repeat": 1,
+  "ref": "auto",
+  "label": "",
+  "json": "/scratch/moriya/chem179/par_track/raw/thr_eri_benzene_rust_block.json"
+ },
+ "rows": [
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 1,
+   "repeat": 0,
+   "options": {
+    "mode": "block",
+    "threads": 1
+   },
+   "wall_s": 88.22468275320716,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.0,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     87.36558005500001
+    ],
+    "setup_s": 0.130990273,
+    "loop_s": 87.366351165,
+    "gather_s": 0.724085913,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 2,
+   "repeat": 0,
+   "options": {
+    "mode": "block",
+    "threads": 2
+   },
+   "wall_s": 61.89158434001729,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.3581864743707293,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     61.323621741000004,
+     28.978590655
+    ],
+    "setup_s": 0.080910114,
+    "loop_s": 61.324408787,
+    "gather_s": 0.484570842,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 4,
+   "repeat": 0,
+   "options": {
+    "mode": "block",
+    "threads": 4
+   },
+   "wall_s": 33.83415089105256,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.4205346452470247,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     32.330358035,
+     8.799798944,
+     19.697277645,
+     33.498212374000005
+    ],
+    "setup_s": 0.042517234,
+    "loop_s": 33.498697618,
+    "gather_s": 0.291240152,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 8,
+   "repeat": 0,
+   "options": {
+    "mode": "block",
+    "threads": 8
+   },
+   "wall_s": 19.44792313897051,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.5887995938978654,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     16.402722182,
+     19.261749947000002,
+     2.80670134,
+     8.434212839,
+     15.903170327000002,
+     15.614916827000002,
+     6.226568208000001,
+     12.337646499000002
+    ],
+    "setup_s": 0.03164643,
+    "loop_s": 19.262548778,
+    "gather_s": 0.151993532,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 16,
+   "repeat": 0,
+   "options": {
+    "mode": "block",
+    "threads": 16
+   },
+   "wall_s": 11.34811646817252,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.7539120632044987,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     8.61011225,
+     3.3023328120000004,
+     2.3649913060000003,
+     8.717123559000001,
+     1.9934509480000002,
+     7.099799567000001,
+     7.667374441000001,
+     4.915376715000001,
+     6.0351306010000005,
+     11.250168628,
+     9.068625965,
+     5.287814469000001,
+     0.565331997,
+     9.362534680000001,
+     8.978956247000001,
+     7.410136326000001
+    ],
+    "setup_s": 0.017388869,
+    "loop_s": 11.250791388,
+    "gather_s": 0.077731367,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 32,
+   "repeat": 0,
+   "options": {
+    "mode": "block",
+    "threads": 32
+   },
+   "wall_s": 8.386462003923953,
+   "bitwise_equal_to_first": true,
+   "imbalance": 2.32727279778722,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     3.504021471,
+     1.7064320080000002,
+     1.200369104,
+     0.850977222,
+     4.095749176,
+     5.402372549000001,
+     4.890929049,
+     0.618797071,
+     1.492985986,
+     5.249852424,
+     2.4082776320000003,
+     4.510410528,
+     4.651025818,
+     4.881383083,
+     5.957580957,
+     4.002738504,
+     2.233245835,
+     5.013494337,
+     2.5761432870000003,
+     4.0035927000000004,
+     3.856147405,
+     5.124304687,
+     2.231976252,
+     4.745890256,
+     3.502581755,
+     8.317052624,
+     4.757794812,
+     0.254754841,
+     3.370402663,
+     4.213281544,
+     3.2576675330000002,
+     1.477237002
+    ],
+    "setup_s": 0.020118353,
+    "loop_s": 8.318068812,
+    "gather_s": 0.044910261,
+    "reduce_s": 0.0
+   }
+  }
+ ],
+ "summary": {
+  "speedup": [
+   {
+    "p": 1,
+    "time_s": 88.22468275320716,
+    "speedup": 1.0,
+    "efficiency": 1.0
+   },
+   {
+    "p": 2,
+    "time_s": 61.89158434001729,
+    "speedup": 1.4254713899150204,
+    "efficiency": 0.7127356949575102
+   },
+   {
+    "p": 4,
+    "time_s": 33.83415089105256,
+    "speedup": 2.6075630813758113,
+    "efficiency": 0.6518907703439528
+   },
+   {
+    "p": 8,
+    "time_s": 19.44792313897051,
+    "speedup": 4.536457806973696,
+    "efficiency": 0.567057225871712
+   },
+   {
+    "p": 16,
+    "time_s": 11.34811646817252,
+    "speedup": 7.774389961598156,
+    "efficiency": 0.48589937259988475
+   },
+   {
+    "p": 32,
+    "time_s": 8.386462003923953,
+    "speedup": 10.519892978937674,
+    "efficiency": 0.32874665559180233
+   }
+  ],
+  "amdahl": {
+   "serial_fraction": 0.05437515192009828,
+   "T1_fit": 103.52140139531583,
+   "max_speedup": 18.390753215171753,
+   "rms_rel_resid": 0.10436681192746758
+  },
+  "karp_flatt": [
+   NaN,
+   0.40304464484498004,
+   0.1779997741402682,
+   0.10907006367397025,
+   0.07053595269453083,
+   0.06586632387668608
+  ]
+ }
+}

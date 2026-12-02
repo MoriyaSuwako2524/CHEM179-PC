@@ -30,6 +30,16 @@ def main():
         brew = shutil.which("brew")
         omp = ver([brew, "--prefix", "libomp"]) if brew else None
         print(f"libomp   : {omp or 'not found  ->  brew install libomp  (needed for the OpenMP stage)'}")
+    for var in ("OMP_NUM_THREADS", "RAYON_NUM_THREADS"):
+        print(f"{var:17s}: {os.environ.get(var, '(unset = all cores)')}")
+    for mod, stage in [("hfperf.backends.cpp._hfcpp", "stage 2 C++"), ("hfperf.backends.cpp._hfcpp_omp", "stage 4 OpenMP"),
+                       ("hfperf_rust", "stage 2/4 Rust"), ("mpi4py", "stage 4 MPI")]:
+        try:
+            __import__(mod)
+            ok = "ok"
+        except Exception as e:
+            ok = f"not available ({type(e).__name__})"
+        print(f"{stage:17s}: {ok}")
     try:
         import cupy
         print(f"GPU      : CuPy {cupy.__version__}, device {cupy.cuda.runtime.getDeviceProperties(0)['name'].decode()}")

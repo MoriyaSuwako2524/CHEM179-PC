@@ -1,0 +1,55 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341276",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "rows": [
+  {
+   "kind": "process",
+   "workers": 8,
+   "chunksize": 1,
+   "setup_s": 0.5125897761899978,
+   "n_tasks": 1176,
+   "start_method": "fork",
+   "initargs_pickle_bytes": 3048604,
+   "pool_start_s": 0.061844760086387396,
+   "map_s": 15.513067319057882,
+   "worker_compute_s": 120.84094014414586,
+   "result_bytes": 114948840,
+   "scatter_s": 5.412162457825616,
+   "total_s": 21.499664313159883,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "benzene",
+   "nbf": 102
+  },
+  {
+   "kind": "process",
+   "workers": 32,
+   "chunksize": 1,
+   "setup_s": 0.2865678430534899,
+   "n_tasks": 1176,
+   "start_method": "fork",
+   "initargs_pickle_bytes": 3048604,
+   "pool_start_s": 0.14705593790858984,
+   "map_s": 6.297321202000603,
+   "worker_compute_s": 191.61595532810315,
+   "result_bytes": 114948840,
+   "scatter_s": 5.416340755997226,
+   "total_s": 12.147285738959908,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "benzene",
+   "nbf": 102
+  }
+ ]
+}

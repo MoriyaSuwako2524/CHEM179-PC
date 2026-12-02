@@ -1,0 +1,26 @@
+{
+ "runs": [
+  {
+   "label": "1-numpy",
+   "backend": "numpy",
+   "molecules": [
+    "h2o",
+    "nh3",
+    "ch4",
+    "c2h4",
+    "benzene"
+   ],
+   "timeout_s": 1800
+  },
+  {
+   "label": "1-numpy-mem",
+   "backend": "numpy",
+   "mode": "memory",
+   "molecules": [
+    "h2o",
+    "c2h4"
+   ],
+   "timeout_s": 1800
+  }
+ ]
+}

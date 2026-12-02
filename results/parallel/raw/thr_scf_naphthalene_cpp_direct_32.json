@@ -1,0 +1,93 @@
+{
+ "machine": {
+  "host": "n105.cluster",
+  "platform": "Linux-3.10.0-1160.88.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341275",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "label": "",
+ "argv": {
+  "kind": "scf",
+  "molecule": "naphthalene",
+  "backend": "cpp-omp",
+  "threads": [
+   32
+  ],
+  "opt": [
+   "fock=direct"
+  ],
+  "repeat": 1,
+  "ref": "auto",
+  "label": "",
+  "json": "/scratch/moriya/chem179/par_track/raw/thr_scf_naphthalene_cpp_direct_32.json"
+ },
+ "rows": [
+  {
+   "kind": "scf",
+   "molecule": "naphthalene",
+   "nbf": 166,
+   "backend": "cpp-omp",
+   "threads": 32,
+   "repeat": 0,
+   "options": {
+    "fock": "direct",
+    "threads": 32
+   },
+   "wall_s": 127.7961677480489,
+   "kernels": {
+    "S,T,V": {
+     "calls": 1,
+     "total_s": 2.0083900920581073,
+     "cpu_s": 2.0031198569999997
+    },
+    "ERI": {
+     "calls": 1,
+     "total_s": 0.029916549799963832,
+     "cpu_s": 0.7707949800000002
+    },
+    "diag": {
+     "calls": 17,
+     "total_s": 0.06821519695222378,
+     "cpu_s": 2.1886516789996375
+    },
+    "matmul": {
+     "calls": 64,
+     "total_s": 0.029491755878552794,
+     "cpu_s": 0.9829901769986344
+    },
+    "JK": {
+     "calls": 16,
+     "total_s": 125.6065014579799,
+     "cpu_s": 4004.0792935180007
+    }
+   },
+   "energy": -383.3459213222755,
+   "iterations": 15,
+   "converged": true,
+   "abs_err_vs_ref": 5.115907697472721e-12,
+   "info": {
+    "setup_s": 0.028908730018883944,
+    "n_quartets": 96070591
+   }
+  }
+ ],
+ "summary": {
+  "speedup": [
+   {
+    "p": 32,
+    "time_s": 127.7961677480489,
+    "speedup": 32.0,
+    "efficiency": 1.0
+   }
+  ]
+ }
+}

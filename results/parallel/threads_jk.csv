@@ -1,0 +1,13 @@
+variant,backend,molecule,nbf,threads,wall_s,speedup,efficiency,imbalance,label,cpu,file
+cpp,cpp-omp,benzene,102,1,0.1365164143498987,1.0,1.0,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_cpp.json
+cpp,cpp-omp,benzene,102,2,0.08095263363793492,1.6863739722227669,0.8431869861113834,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_cpp.json
+cpp,cpp-omp,benzene,102,4,0.046797358974193536,2.917182023566348,0.729295505891587,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_cpp.json
+cpp,cpp-omp,benzene,102,8,0.0271257390268147,5.0327260840689965,0.6290907605086246,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_cpp.json
+cpp,cpp-omp,benzene,102,16,0.015959542710334063,8.553905135483744,0.534619070967734,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_cpp.json
+cpp,cpp-omp,benzene,102,32,0.022697138056779902,6.014697271893257,0.1879592897466643,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_cpp.json
+rust,rust-rayon,benzene,102,1,0.1895634289830923,1.0,1.0,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_rust.json
+rust,rust-rayon,benzene,102,2,0.10085285734385252,1.8796039495121666,0.9398019747560833,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_rust.json
+rust,rust-rayon,benzene,102,4,0.05109958234243095,3.7096864650043684,0.9274216162510921,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_rust.json
+rust,rust-rayon,benzene,102,8,0.030640213362251718,6.186752903510509,0.7733441129388137,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_rust.json
+rust,rust-rayon,benzene,102,16,0.018538644692550104,10.225312158837038,0.6390820099273149,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_rust.json
+rust,rust-rayon,benzene,102,32,0.013642470041910807,13.895095858795191,0.4342217455873497,,,Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz,thr_jk_benzene_rust.json

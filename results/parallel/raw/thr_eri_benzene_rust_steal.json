@@ -1,0 +1,307 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341270",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "label": "",
+ "argv": {
+  "kind": "eri",
+  "molecule": "benzene",
+  "backend": "rust-rayon",
+  "threads": [
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "opt": [
+   "mode=steal"
+  ],
+  "repeat": 1,
+  "ref": "auto",
+  "label": "",
+  "json": "/scratch/moriya/chem179/par_track/raw/thr_eri_benzene_rust_steal.json"
+ },
+ "rows": [
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 1,
+   "repeat": 0,
+   "options": {
+    "mode": "steal",
+    "threads": 1
+   },
+   "wall_s": 97.17072901292704,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.0,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     96.27670756100001
+    ],
+    "setup_s": 0.153397581,
+    "loop_s": 96.278476046,
+    "gather_s": 0.735141745,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 2,
+   "repeat": 0,
+   "options": {
+    "mode": "steal",
+    "threads": 2
+   },
+   "wall_s": 46.95357035798952,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.009646456920907,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     45.472704924000006,
+     46.358551180000006
+    ],
+    "setup_s": 0.053049527,
+    "loop_s": 46.359998901,
+    "gather_s": 0.539193472,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 4,
+   "repeat": 0,
+   "options": {
+    "mode": "steal",
+    "threads": 4
+   },
+   "wall_s": 23.516904272837564,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.0014923799688513,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     23.179146626,
+     23.123077467,
+     23.135376236000003,
+     23.140823989
+    ],
+    "setup_s": 0.043430809,
+    "loop_s": 23.180315633,
+    "gather_s": 0.291839358,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 8,
+   "repeat": 0,
+   "options": {
+    "mode": "steal",
+    "threads": 8
+   },
+   "wall_s": 12.348111285129562,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.0009533340029078,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     12.189799022,
+     12.179332542000001,
+     12.190101625,
+     12.176094683,
+     12.192018185,
+     12.171459915000002,
+     12.179387469,
+     12.195874112
+    ],
+    "setup_s": 0.02735873,
+    "loop_s": 12.197611422,
+    "gather_s": 0.121645248,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 16,
+   "repeat": 0,
+   "options": {
+    "mode": "steal",
+    "threads": 16
+   },
+   "wall_s": 6.537832448026165,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.004698249980718,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     6.394340691,
+     6.436815803,
+     6.394896323,
+     6.410287925,
+     6.402283451000001,
+     6.392114772,
+     6.396704548000001,
+     6.434032561,
+     6.407994789,
+     6.407696917,
+     6.387570436000001,
+     6.406573956000001,
+     6.407765165000001,
+     6.4089151840000005,
+     6.418138610000001,
+     6.401316105
+    ],
+    "setup_s": 0.015501597,
+    "loop_s": 6.4384835559999996,
+    "gather_s": 0.081941904,
+    "reduce_s": 0.0
+   }
+  },
+  {
+   "kind": "eri",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 32,
+   "repeat": 0,
+   "options": {
+    "mode": "steal",
+    "threads": 32
+   },
+   "wall_s": 3.8971086849924177,
+   "bitwise_equal_to_first": true,
+   "imbalance": 1.0102154193797588,
+   "info": {
+    "computed": 13621436,
+    "screened": 178195,
+    "busy": [
+     3.802462111,
+     3.836782426,
+     3.809986326,
+     3.803952648,
+     3.789988874,
+     3.8032839500000004,
+     3.7904461400000002,
+     3.791157847,
+     3.8279447490000003,
+     3.7951187080000004,
+     3.7885017820000004,
+     3.8425325850000003,
+     3.7871687040000004,
+     3.809985492,
+     3.7935299340000004,
+     3.8029443780000003,
+     3.7903419790000004,
+     3.7934351210000004,
+     3.7870454010000003,
+     3.8095484820000003,
+     3.808217088,
+     3.829183372,
+     3.7948418900000003,
+     3.7872965420000004,
+     3.784916861,
+     3.809311366,
+     3.784507372,
+     3.7932318780000003,
+     3.8265884690000003,
+     3.8297118200000004,
+     3.803381738,
+     3.8102998880000003
+    ],
+    "setup_s": 0.014211952,
+    "loop_s": 3.843517054,
+    "gather_s": 0.03685594,
+    "reduce_s": 0.0
+   }
+  }
+ ],
+ "summary": {
+  "speedup": [
+   {
+    "p": 1,
+    "time_s": 97.17072901292704,
+    "speedup": 1.0,
+    "efficiency": 1.0
+   },
+   {
+    "p": 2,
+    "time_s": 46.95357035798952,
+    "speedup": 2.069506712100173,
+    "efficiency": 1.0347533560500866
+   },
+   {
+    "p": 4,
+    "time_s": 23.516904272837564,
+    "speedup": 4.131952398392884,
+    "efficiency": 1.032988099598221
+   },
+   {
+    "p": 8,
+    "time_s": 12.348111285129562,
+    "speedup": 7.869278691223545,
+    "efficiency": 0.9836598364029431
+   },
+   {
+    "p": 16,
+    "time_s": 6.537832448026165,
+    "speedup": 14.862835624101045,
+    "efficiency": 0.9289272265063153
+   },
+   {
+    "p": 32,
+    "time_s": 3.8971086849924177,
+    "speedup": 24.9340567244447,
+    "efficiency": 0.7791892726388969
+   }
+  ],
+  "amdahl": {
+   "serial_fraction": 0.010046030968022548,
+   "T1_fit": 93.1910374945002,
+   "max_speedup": 99.54179946120941,
+   "rms_rel_resid": 0.023204118726098667
+  },
+  "karp_flatt": [
+   NaN,
+   -0.03358612547317441,
+   -0.010644878874871755,
+   0.0023730856937597294,
+   0.005100706238742984,
+   0.009141458871660893
+  ]
+ }
+}

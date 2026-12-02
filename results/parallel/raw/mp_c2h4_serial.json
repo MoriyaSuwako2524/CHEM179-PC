@@ -1,0 +1,35 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341276",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "rows": [
+  {
+   "kind": "serial",
+   "workers": 1,
+   "chunksize": 1,
+   "setup_s": 0.1248304951004684,
+   "n_tasks": 210,
+   "pool_start_s": 0.0,
+   "map_s": 3.4481326260138303,
+   "worker_compute_s": 3.4461543411016464,
+   "result_bytes": 2487984,
+   "scatter_s": 0.1683393819257617,
+   "total_s": 3.7413025030400604,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  }
+ ]
+}

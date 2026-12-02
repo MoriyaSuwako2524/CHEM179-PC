@@ -39,11 +39,15 @@ def core_density(name):
 
 
 # ------------------------------------------------------------------ pure Python parts
-@pytest.mark.parametrize("scheme", ["block", "cyclic", "weighted"])
+@pytest.mark.parametrize("scheme", ["block", "cyclic", "weighted", "lpt"])
 @pytest.mark.parametrize("nw", [1, 3, 7, 64])
 def test_distribute_is_a_partition(scheme, nw):
-    npair = 190
-    parts = [distribute(npair, nw, r, scheme) for r in range(nw)]
+    from hfperf.parallel.distribute import pair_cost_model
+    b = pack_basis(funcs_of("h2o"))
+    costs = pair_cost_model(b["lmn"], b["offsets"])
+    npair = len(costs)
+    assert npair == 190
+    parts = [distribute(npair, nw, r, scheme, costs) for r in range(nw)]
     allrows = np.concatenate(parts)
     assert sorted(allrows.tolist()) == list(range(npair))
 
@@ -52,6 +56,15 @@ def test_block_distribution_is_imbalanced():
     assert imbalance(5253, 8, "block") > 1.7
     assert imbalance(5253, 8, "cyclic") < 1.01
     assert imbalance(5253, 8, "weighted") < 1.01
+
+
+def test_lpt_balances_the_cost_model():
+    from hfperf.parallel.distribute import pair_cost_model
+    b = pack_basis(funcs_of("c2h4"))
+    costs = pair_cost_model(b["lmn"], b["offsets"])
+    npair = len(costs)
+    assert imbalance(npair, 16, "lpt", costs) < 1.02
+    assert imbalance(npair, 16, "weighted", costs) > 1.3   # equal counts != equal cost
 
 
 def test_amdahl_fit_recovers_serial_fraction():
@@ -219,7 +232,7 @@ def test_mpi_driver_single_rank(ref_energies):
 
 @pytest.mark.skipif(not HAVE_MPI or ENGINE is None or shutil.which("mpirun") is None,
                     reason="needs mpirun, mpi4py and a compiled DirectJK")
-@pytest.mark.parametrize("dist", ["cyclic", "block"])
+@pytest.mark.parametrize("dist", ["cyclic", "block", "lpt"])
 def test_mpi_driver_two_ranks(tmp_path, ref_energies, dist):
     out = tmp_path / "mpi.json"
     cmd = ["mpirun", "--oversubscribe", "-n", "2", sys.executable, "-m", "hfperf.parallel.mpi_fock", "h2o",

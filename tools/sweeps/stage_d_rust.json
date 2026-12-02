@@ -1,0 +1,33 @@
+{
+ "runs": [
+  {
+   "label": "2b-rust-strict",
+   "backend": "rust",
+   "options": {
+    "linalg": "naive",
+    "onee": "naive"
+   },
+   "molecules": [
+    "h2o",
+    "nh3",
+    "ch4",
+    "c2h4",
+    "benzene"
+   ],
+   "timeout_s": 2400
+  },
+  {
+   "label": "2b-rust",
+   "backend": "rust",
+   "molecules": [
+    "h2o",
+    "nh3",
+    "ch4",
+    "c2h4",
+    "benzene",
+    "naphthalene"
+   ],
+   "timeout_s": 2400
+  }
+ ]
+}

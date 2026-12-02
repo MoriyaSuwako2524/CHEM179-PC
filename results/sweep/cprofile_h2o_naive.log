@@ -1,0 +1,41 @@
+h2o / naive : E = -76.0105049953  wall 271.368 s  cpu 270.701 s  peak RSS 27 MB
+kernel          calls     wall s   share  cpu/wall
+ERI                 1   269.3741   99.3%      1.00
+JK                 13     1.0844    0.4%      1.00
+S,T,V               1     0.3911    0.1%      1.00
+diag               14     0.3612    0.1%      1.00
+matmul             52     0.1503    0.1%      1.00
+         481852173 function calls (239938851 primitive calls) in 271.368 seconds
+
+   Ordered by: cumulative time
+   List reduced from 173 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.001    0.001  271.368  271.368 <job>/repo/src/hfperf/scf.py:33(rhf)
+        1    0.000    0.000  269.374  269.374 <job>/repo/src/hfperf/backends/naive/backend.py:19(eri)
+        1    0.107    0.107  269.374  269.374 <job>/repo/src/hfperf/backends/naive/integrals.py:181(eri_tensor)
+   130321    1.664    0.000  269.267    0.002 <job>/repo/src/hfperf/backends/naive/integrals.py:170(eri_contracted)
+  1679616   39.484    0.000  267.602    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:101(eri_prim)
+280563354/80965656  137.306    0.000  145.096    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:14(hermite_E)
+55810182/13494600   33.779    0.000   77.073    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:35(hermite_R)
+ 22397091   42.314    0.000   43.294    0.000 <job>/repo/src/hfperf/backends/naive/boys.py:10(boys)
+ 99957282    8.669    0.000    8.669    0.000 {built-in method math.exp}
+  3363120    3.026    0.000    5.835    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:56(_gaussian_product_center)
+ 13452480    2.810    0.000    2.810    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:57(<genexpr>)
+       13    0.000    0.000    1.084    0.083 <job>/repo/src/hfperf/backends/naive/backend.py:36(jk)
+       13    1.084    0.083    1.084    0.083 <job>/repo/src/hfperf/backends/naive/fock.py:5(jk)
+       13    0.000    0.000    0.422    0.032 <job>/repo/src/hfperf/scf.py:57(solve_roothaan)
+     1805    0.009    0.000    0.388    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:134(_contract2)
+       14    0.000    0.000    0.361    0.026 <job>/repo/src/hfperf/backends/naive/backend.py:29(eigh)
+       14    0.356    0.025    0.361    0.026 <job>/repo/src/hfperf/backends/naive/linalg.py:31(jacobi_eigh)
+  1683507    0.255    0.000    0.255    0.000 {built-in method math.dist}
+  2387055    0.246    0.000    0.246    0.000 {built-in method math.sqrt}
+        1    0.000    0.000    0.213    0.213 <job>/repo/src/hfperf/backends/naive/backend.py:15(nuclear)
+        1    0.002    0.002    0.213    0.213 <job>/repo/src/hfperf/backends/naive/integrals.py:160(nuclear_matrix)
+     3888    0.028    0.000    0.206    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:83(nuclear_prim)
+    10368    0.023    0.000    0.166    0.000 <job>/repo/src/hfperf/backends/naive/integrals.py:62(overlap_prim)
+        1    0.000    0.000    0.155    0.155 <job>/repo/src/hfperf/backends/naive/backend.py:12(kinetic)
+        1    0.000    0.000    0.155    0.155 <job>/repo/src/hfperf/backends/naive/integrals.py:151(kinetic_matrix)
+
+
+

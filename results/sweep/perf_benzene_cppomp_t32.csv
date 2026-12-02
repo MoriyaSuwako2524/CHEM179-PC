@@ -1,0 +1,11 @@
+# started on Sat Nov 21 19:47:51 2026
+
+159615152654,,cycles:u,54052631846,100.00,,
+344005542340,,instructions:u,54052631846,100.00,2.16,insn per cycle
+387500928,,cache-references:u,54052631846,100.00,,
+220055770,,cache-misses:u,54052631846,100.00,56.788,of all cache refs
+81556264110,,L1-dcache-loads,54052631846,100.00,,
+665277740,,L1-dcache-load-misses,54052631846,100.00,0.82,of all L1-dcache hits
+37446180,,LLC-loads,54052631846,100.00,,
+1189200,,LLC-load-misses,54052631846,100.00,3.18,of all LL-cache hits
+354735836,,branch-misses:u,54052631846,100.00,,

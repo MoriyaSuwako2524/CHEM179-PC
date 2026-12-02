@@ -1,0 +1,170 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341270",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "label": "",
+ "argv": {
+  "kind": "jk",
+  "molecule": "benzene",
+  "backend": "rust-rayon",
+  "threads": [
+   1,
+   2,
+   4,
+   8,
+   16,
+   32
+  ],
+  "opt": [],
+  "repeat": 1,
+  "ref": "auto",
+  "label": "",
+  "json": "/scratch/moriya/chem179/par_track/raw/thr_jk_benzene_rust.json"
+ },
+ "rows": [
+  {
+   "kind": "jk",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 1,
+   "repeat": 0,
+   "options": {
+    "threads": 1
+   },
+   "wall_s": 0.1895634289830923,
+   "info": {}
+  },
+  {
+   "kind": "jk",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 2,
+   "repeat": 0,
+   "options": {
+    "threads": 2
+   },
+   "wall_s": 0.10085285734385252,
+   "info": {}
+  },
+  {
+   "kind": "jk",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 4,
+   "repeat": 0,
+   "options": {
+    "threads": 4
+   },
+   "wall_s": 0.05109958234243095,
+   "info": {}
+  },
+  {
+   "kind": "jk",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 8,
+   "repeat": 0,
+   "options": {
+    "threads": 8
+   },
+   "wall_s": 0.030640213362251718,
+   "info": {}
+  },
+  {
+   "kind": "jk",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 16,
+   "repeat": 0,
+   "options": {
+    "threads": 16
+   },
+   "wall_s": 0.018538644692550104,
+   "info": {}
+  },
+  {
+   "kind": "jk",
+   "molecule": "benzene",
+   "nbf": 102,
+   "backend": "rust-rayon",
+   "threads": 32,
+   "repeat": 0,
+   "options": {
+    "threads": 32
+   },
+   "wall_s": 0.013642470041910807,
+   "info": {}
+  }
+ ],
+ "summary": {
+  "speedup": [
+   {
+    "p": 1,
+    "time_s": 0.1895634289830923,
+    "speedup": 1.0,
+    "efficiency": 1.0
+   },
+   {
+    "p": 2,
+    "time_s": 0.10085285734385252,
+    "speedup": 1.8796039495121666,
+    "efficiency": 0.9398019747560833
+   },
+   {
+    "p": 4,
+    "time_s": 0.05109958234243095,
+    "speedup": 3.7096864650043684,
+    "efficiency": 0.9274216162510921
+   },
+   {
+    "p": 8,
+    "time_s": 0.030640213362251718,
+    "speedup": 6.186752903510509,
+    "efficiency": 0.7733441129388137
+   },
+   {
+    "p": 16,
+    "time_s": 0.018538644692550104,
+    "speedup": 10.225312158837038,
+    "efficiency": 0.6390820099273149
+   },
+   {
+    "p": 32,
+    "time_s": 0.013642470041910807,
+    "speedup": 13.895095858795191,
+    "efficiency": 0.4342217455873497
+   }
+  ],
+  "amdahl": {
+   "serial_fraction": 0.04104077960288215,
+   "T1_fit": 0.1883734025158707,
+   "max_speedup": 24.366008874007193,
+   "rms_rel_resid": 0.023145733065402067
+  },
+  "karp_flatt": [
+   NaN,
+   0.06405394632155414,
+   0.02608608011614355,
+   0.04186934625294571,
+   0.03764962706572757,
+   0.042031316068657634
+  ]
+ }
+}

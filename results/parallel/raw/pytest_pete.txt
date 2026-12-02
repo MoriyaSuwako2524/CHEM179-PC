@@ -1,0 +1,12 @@
+model name	: Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz
+...............................................sss.ss.sss.sss..sssssssss [ 36%]
+s....................................................................... [ 73%]
+...................................................                      [100%]
+=========================== short test summary info ============================
+SKIPPED [4] tests/test_gpu.py:24: target torch-cpu unavailable: No module named 'torch'
+SKIPPED [4] tests/test_gpu.py:24: target cupy unavailable: No module named 'cupy'
+SKIPPED [4] tests/test_gpu.py:24: target mps unavailable: No module named 'torch'
+SKIPPED [6] tests/test_gpu.py:110: needs CuPy and an NVIDIA GPU
+SKIPPED [1] tests/test_gpu.py:121: needs CuPy and an NVIDIA GPU
+SKIPPED [2] tests/test_gpu.py:129: needs CuPy and an NVIDIA GPU
+174 passed, 21 skipped, 1 deselected in 47.35s

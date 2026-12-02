@@ -1,0 +1,83 @@
+{
+ "machine": {
+  "host": "n077.cluster",
+  "platform": "Linux-3.10.0-1160.31.1.el7.x86_64-x86_64-with-glibc2.17",
+  "python": "3.10.14",
+  "logical_cpus": 32,
+  "numpy": "2.2.6",
+  "cpu": "Intel(R) Xeon(R) Gold 6130F CPU @ 2.10GHz",
+  "env": {
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1",
+   "SLURM_JOB_ID": "8341276",
+   "SLURM_CPUS_PER_TASK": "32",
+   "SLURM_CPUS_ON_NODE": "32"
+  }
+ },
+ "rows": [
+  {
+   "kind": "thread",
+   "workers": 1,
+   "chunksize": 1,
+   "setup_s": 0.1345625740941614,
+   "n_tasks": 210,
+   "pool_start_s": 6.399699486792088e-05,
+   "map_s": 2.9924340900033712,
+   "worker_compute_s": 2.9848789537791163,
+   "result_bytes": 2487984,
+   "scatter_s": 0.34337737411260605,
+   "total_s": 3.4704380352050066,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  },
+  {
+   "kind": "thread",
+   "workers": 2,
+   "chunksize": 1,
+   "setup_s": 0.0809665301349014,
+   "n_tasks": 210,
+   "pool_start_s": 0.0005365628749132156,
+   "map_s": 4.254130624933168,
+   "worker_compute_s": 8.493155013537034,
+   "result_bytes": 2487984,
+   "scatter_s": 0.3227384330239147,
+   "total_s": 4.658372150966898,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  },
+  {
+   "kind": "thread",
+   "workers": 4,
+   "chunksize": 1,
+   "setup_s": 0.08160556387156248,
+   "n_tasks": 210,
+   "pool_start_s": 0.0011987821198999882,
+   "map_s": 10.718020809115842,
+   "worker_compute_s": 42.82351675466634,
+   "result_bytes": 2487984,
+   "scatter_s": 0.3200793080031872,
+   "total_s": 11.120904463110492,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  },
+  {
+   "kind": "thread",
+   "workers": 8,
+   "chunksize": 1,
+   "setup_s": 0.08343167090788484,
+   "n_tasks": 210,
+   "pool_start_s": 0.0013184319250285625,
+   "map_s": 11.969742895103991,
+   "worker_compute_s": 95.5145826137159,
+   "result_bytes": 2487984,
+   "scatter_s": 0.3190265779849142,
+   "total_s": 12.373519575921819,
+   "max_abs_diff_vs_first": 0.0,
+   "molecule": "c2h4",
+   "nbf": 38
+  }
+ ]
+}

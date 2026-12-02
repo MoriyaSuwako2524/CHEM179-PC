@@ -1,7 +1,7 @@
 # Chem179 HF performance module
 PY ?= python
 
-.PHONY: install test test-all doctor run-h2 run-h2o lint build-cpp build-rust test-cpp test-rust
+.PHONY: install test test-all doctor run-h2 run-h2o lint build-cpp build-rust test-cpp test-rust build-omp test-parallel
 
 install:
 	$(PY) -m pip install -e ".[dev]"
@@ -35,3 +35,9 @@ test-cpp:
 
 test-rust:
 	$(PY) -m pytest -q tests/test_rust.py
+
+build-omp:       ## stage 4: OpenMP build (macOS: brew install libomp first)
+	$(PY) ext/cpp/build.py --openmp
+
+test-parallel:   ## stage 4: threads + MPI tests (pip install -e ".[mpi]" for MPI)
+	$(PY) -m pytest -q tests/test_parallel.py
