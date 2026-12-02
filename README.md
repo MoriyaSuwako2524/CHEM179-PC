@@ -346,6 +346,7 @@ naphthalene; with 8 GB for Docker, stop at benzene.
 | "Reopen in Container" never appears | `Ctrl/Cmd+Shift+P` → `Dev Containers: Reopen in Container`. Check that the Dev Containers extension is installed and Docker Desktop is running (whale icon). |
 | The container build fails while downloading | Check your network (university Wi-Fi sometimes blocks Docker Hub; try another network), then `Ctrl/Cmd+Shift+P` → `Dev Containers: Rebuild Container`. |
 | Everything is very slow on an Apple Silicon Mac | `uname -m` says `x86_64`: you have the Intel build of Docker Desktop. Install the Apple Silicon build. |
+| `docker run` says `Unable to find image 'chem179:latest'` / `pull access denied for chem179` | The image has not been built yet: run `docker build -t chem179 .devcontainer` first (Step A4, command line, step 1). `chem179` is a local image, so `docker login` does not help. |
 | `nproc` shows 2 (or another small number) | Docker Desktop → Settings → Resources → CPU limit (Step A2). |
 | A run is killed (`Killed` or exit code 137) | Docker ran out of memory: raise the memory limit, or use a smaller molecule. |
 | `make test` reports failures (not skips) | Run `git status`: did you leave an edit from an exercise in place? `git checkout -- <file>` restores a file. Otherwise tell the instructor. |
