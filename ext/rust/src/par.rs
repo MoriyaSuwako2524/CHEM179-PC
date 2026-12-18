@@ -1,8 +1,8 @@
 //! Stage 4: shared-memory threads with Rayon.
 //!
-//! Same work unit as the C++/OpenMP version: one unique pair row ij (all kl <= ij).
+//! The tensor kernel groups AO rows by shell pair. Direct J/K keeps AO rows.
 //!
-//!  eri_sym8_par   the tabulated sym8 kernel (eri_tab.rs) over rows in parallel.
+//!  eri_sym8_par   shell-pair rows (shell_eri.rs) in parallel.
 //!                 Safe Rust will not let two threads write into one `Vec` through
 //!                 shared references, and a unique quartet writes 8 scattered tensor
 //!                 elements.  So the work is split in two safe phases:
@@ -18,7 +18,10 @@
 //!                 compare-and-swap loop on AtomicU64 - Rust has no atomic f64).
 use crate::basis::Basis;
 use crate::eri_tab::{build_pairs, pair_index, quartet, Pair, Work};
+use crate::shell_eri;
 use rayon::prelude::*;
+use std::cell::RefCell;
+use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 
@@ -33,13 +36,32 @@ pub struct ParInfo {
     pub reduce_s: f64,  // direct/fold: combining the thread-private J/K
 }
 
+// Reuse one explicitly sized pool per calling thread across ERI and SCF
+// iterations. A different size or process must not reuse the old workers.
+thread_local! {
+    static LAST_POOL: RefCell<Option<(u32, Rc<rayon::ThreadPool>)>> = const { RefCell::new(None) };
+}
+
 /// Run `f` on a pool of `threads` workers (0 = Rayon's global pool, sized by
 /// RAYON_NUM_THREADS or the number of logical CPUs).
 pub fn with_threads<R: Send>(threads: usize, f: impl FnOnce() -> R + Send) -> R {
     if threads == 0 {
         f()
     } else {
-        rayon::ThreadPoolBuilder::new().num_threads(threads).build().expect("thread pool").install(f)
+        let pid = std::process::id();
+        let pool = LAST_POOL.with(|slot| {
+            let mut last = slot.borrow_mut();
+            if let Some((owner, pool)) = last.as_ref() {
+                if *owner == pid && pool.current_num_threads() == threads {
+                    return Rc::clone(pool);
+                }
+            }
+            let pool = Rc::new(rayon::ThreadPoolBuilder::new().num_threads(threads)
+                               .build().expect("thread pool"));
+            *last = Some((pid, Rc::clone(&pool)));
+            pool
+        });
+        pool.install(f)
     }
 }
 
@@ -92,23 +114,23 @@ fn split_rows<'a>(mut buf: &'a mut [f64], lens: impl Iterator<Item = usize>) -> 
 fn add2(a: (u64, u64), b: (u64, u64)) -> (u64, u64) { (a.0 + b.0, a.1 + b.1) }
 
 /// Packed unique quartets for every pair row, computed in parallel.
-fn packed_rows(pairs: &[Pair], data: &[f64], qs: &[f64], screen: f64, lw: usize, block: bool,
+fn packed_rows(groups: &[shell_eri::Group], qs: &[f64], screen: f64, block: bool,
                busy: &Busy) -> (Vec<f64>, (u64, u64)) {
-    let npair = pairs.len();
+    let npair = qs.len();
     let mut packed = vec![0.0; npair * (npair + 1) / 2];
     let counts = {
-        let mut rows = split_rows(&mut packed, (0..npair).map(|ij| ij + 1));
+        let slices = split_rows(&mut packed, (0..npair).map(|ij| ij + 1));
+        let mut rows = shell_eri::group_rows(groups, slices);
         if block {
             let nt = rayon::current_num_threads().max(1);
-            let chunk = (npair + nt - 1) / nt;
+            let chunk = groups.len().div_ceil(nt);
             rows.par_chunks_mut(chunk.max(1))
                 .enumerate()
                 .map(|(b, blk)| {
-                    let mut w = Work::new(lw);
                     let t0 = Instant::now();
                     let mut cs = (0, 0);
                     for (o, r) in blk.iter_mut().enumerate() {
-                        cs = add2(cs, row_kernel(b * chunk + o, r, pairs, data, qs, screen, &mut w));
+                        cs = add2(cs, shell_eri::compute(&groups[b * chunk + o], groups, r, qs, screen));
                     }
                     busy.add(t0);
                     cs
@@ -117,9 +139,9 @@ fn packed_rows(pairs: &[Pair], data: &[f64], qs: &[f64], screen: f64, lw: usize,
         } else {
             rows.into_par_iter()
                 .enumerate()
-                .map_init(|| Work::new(lw), |w, (ij, r)| {
+                .map(|(ij, mut r)| {
                     let t0 = Instant::now();
-                    let cs = row_kernel(ij, r, pairs, data, qs, screen, w);
+                    let cs = shell_eri::compute(&groups[ij], groups, &mut r, qs, screen);
                     busy.add(t0);
                     cs
                 })
@@ -135,23 +157,37 @@ pub fn eri_sym8_par(bs: &Basis, screen: f64, block: bool) -> (Vec<f64>, ParInfo)
     let lw = 4 * bs.max_l();
     let (pairs, data) = build_pairs(bs);
     let qs = schwarz(&pairs, &data, lw);
+    let groups = shell_eri::group_pairs(bs, &pairs, &data);
     let setup_s = t0.elapsed().as_secs_f64();
 
     let t1 = Instant::now();
     let busy = Busy::new();
-    let (packed, (computed, screened)) = packed_rows(&pairs, &data, &qs, screen, lw, block, &busy);
+    let (packed, (computed, screened)) = packed_rows(&groups, &qs, screen, block, &busy);
     let loop_s = t1.elapsed().as_secs_f64();
 
     let t2 = Instant::now();
     let mut g = vec![0.0; n * n * n * n];
-    let tri = |a: usize, b: usize| if a >= b { pair_index(a, b) } else { pair_index(b, a) };
+    // Read each ket pair once per slab. Below the diagonal the packed
+    // data are contiguous; above it use the precomputed row starts.
+    let starts: Vec<_> = (0..qs.len()).map(|i| pair_index(i, 0)).collect();
     g.par_chunks_mut(n * n).enumerate().for_each(|(ab, slab)| {
-        let p1 = tri(ab / n, ab % n);
+        let (a, b) = (ab / n, ab % n);
+        let p1 = pair_index(a.max(b), a.min(b));
         for c in 0..n {
-            for d in 0..n {
-                let p2 = tri(c, d);
-                let (hi, lo) = if p1 >= p2 { (p1, p2) } else { (p2, p1) };
-                slab[c * n + d] = packed[hi * (hi + 1) / 2 + lo];
+            let p2 = pair_index(c, 0);
+            let len = (p1 + 1).saturating_sub(p2).min(c + 1);
+            let row = &mut slab[c*n..c*n+c+1];
+            if len > 0 {
+                let k = starts[p1] + p2;
+                row[..len].copy_from_slice(&packed[k..k+len]);
+            }
+            for (dst, &start) in row[len..].iter_mut().zip(&starts[p2+len..p2+c+1]) {
+                *dst = packed[start+p1];
+            }
+        }
+        for c in 0..n {
+            for d in c+1..n {
+                slab[c*n+d] = slab[d*n+c];
             }
         }
     });

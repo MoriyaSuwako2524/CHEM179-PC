@@ -11,6 +11,7 @@ mod hermite;
 mod idx;
 mod one_e;
 mod par;
+mod shell_eri;
 
 use basis::Basis;
 use numpy::ndarray::{Array2, Array4};

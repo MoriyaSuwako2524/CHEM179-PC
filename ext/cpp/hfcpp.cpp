@@ -20,7 +20,7 @@
 //                           jk        : one fused pass, each G element read once
 //
 // Stage 4 (threads) adds, in the "par" kernel section below:
-//   eri_sym8_par(..., threads, schedule, chunk)   OpenMP over unique pair rows ij
+//   eri_sym8_par(..., threads, schedule, chunk)   OpenMP over shell-pair rows
 //                           of eri_sym8(reuse=true); schedule = static|dynamic|guided
 //   jk_par(G, D, threads)   OpenMP over rows i of the fused J/K pass
 //   DirectJK                direct-SCF Fock build (no N^4 tensor): J/K accumulated
@@ -538,7 +538,9 @@ struct ParStats {
     double setup_s = 0.0, loop_s = 0.0, reduce_s = 0.0;
 };
 
-// eri_sym8(reuse=true) with the ij loop shared among threads.  Each unique
+#include "shell_eri.hpp"
+
+// eri_sym8(reuse=true) with shell-pair rows shared among threads. Each unique
 // quartet writes its own 8 tensor elements, so no two iterations write the same
 // address: no locks, no atomics, no reduction needed.
 static ParStats eri_sym8_par(const Basis& B, double tol, int nthreads, const std::string& sched, int chunk,
@@ -547,18 +549,38 @@ static ParStats eri_sym8_par(const Basis& B, double tol, int nthreads, const std
     set_schedule(sched, chunk);
     ParStats st;
     double t0 = wtime();
+    // First-touch the full output in parallel. Screened elements stay zero.
+    const std::int64_t n2 = std::int64_t(B.n) * B.n;
+    if (n2 < 1024) {
+        std::fill_n(G, n2*n2, 0.0);
+    } else {
+#pragma omp parallel for num_threads(nt) schedule(static)
+        for (std::int64_t ab = 0; ab < n2; ++ab)
+            std::fill_n(G + ab*n2, n2, 0.0);
+    }
     const PairSet P = make_pairset(B, nt);
+    int max_l = 0;
+    for (int i = 0; i < B.n; ++i) max_l = std::max(max_l, shell_eri::degree(B, i));
+    // Pure s shells have no angular components to share.
+    const bool group = max_l > 0 && max_l <= 2;
+    const auto groups = group ? shell_eri::group_pairs(B, P) : std::vector<shell_eri::Group>{};
+    const std::int64_t nrows = group ? groups.size() : P.npair;
     st.setup_s = wtime() - t0;
-    const std::int64_t n = P.n, npair = P.npair;
+    const std::int64_t n = P.n;
     st.busy.assign(nt, 0.0);
     std::int64_t computed = 0, screened = 0;
     t0 = wtime();
 #pragma omp parallel num_threads(nt) reduction(+ : computed, screened)
     {
         Scratch s;
+        std::vector<shell_eri::Entry> active;
         const double tb = wtime();
 #pragma omp for schedule(runtime) nowait
-        for (std::int64_t ij = 0; ij < npair; ++ij) {
+        for (std::int64_t ij = 0; ij < nrows; ++ij) {
+            if (group) {
+                shell_eri::row(groups[ij], groups, P, tol, G, active, computed, screened);
+                continue;
+            }
             const std::int64_t i = P.pi[ij], j = P.pj[ij];
             for (std::int64_t kl = 0; kl <= ij; ++kl) {
                 if (P.Q[ij] * P.Q[kl] < tol) {
@@ -878,7 +900,7 @@ PYBIND11_MODULE(HFCPP_MODNAME, m) {
         "eri_sym8_par",
         [](DArr c, IArr l, IArr o, DArr e, DArr k, double tol, int threads, std::string schedule, int chunk) {
             hf::Basis B = make_basis(c, l, o, e, k);
-            DArr G = new_tensor(B.n);
+            DArr G({B.n, B.n, B.n, B.n}); // initialized in parallel inside eri_sym8_par
             double* g = G.mutable_data();
             hf::ParStats st;
             {

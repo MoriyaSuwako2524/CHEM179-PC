@@ -104,6 +104,13 @@ def test_omp_eri_tensor(ref, threads, schedule, chunk):
 
 
 @need_omp
+def test_omp_s_only_preserves_ao_path(ref):
+    got, stats = omp.eri_sym8_par(*args_of("h2"), 1e-12, 2, "dynamic", 1)
+    np.testing.assert_allclose(got, ref("h2")["ERI"], rtol=0, atol=1e-13)
+    assert stats["computed"] + stats["screened"] == 55
+
+
+@need_omp
 def test_omp_eri_is_bitwise_reproducible():
     a = omp.eri_sym8_par(*args_of("h2o"), 1e-12, 1, "static", 0)[0]
     b = omp.eri_sym8_par(*args_of("h2o"), 1e-12, 4, "dynamic", 1)[0]
@@ -172,6 +179,29 @@ except ImportError:
 need_rayon = pytest.mark.skipif(not HAVE_RAYON, reason="Rust module (with Rayon) not built")
 
 
+@pytest.mark.parametrize("ext", [pytest.param(omp, marks=need_omp, id="omp"),
+                                 pytest.param(rs, marks=need_rayon, id="rayon")])
+@pytest.mark.parametrize("tol", [0.0, 0.05, 1e6])
+def test_shell_groups_match_ao_rows(ext, tol):
+    # Interleave shells, split a d shell and keep a complete p shell. The
+    # packed index determines the bra/ket order even if shell groups overlap.
+    f = funcs_of("ch4")
+    order = [9, 10, 15, 3, 4, 5, 11, 12, 13, 14, 0, 19, 8, 6, 7]
+    b = pack_basis([f[i] for i in order])
+    args = tuple(np.ascontiguousarray(b[k]) for k in ("centers", "lmn", "offsets", "exps", "coefs"))
+    ref, computed, screened = ext.eri_sym8(*args, tol, True)
+    if ext is omp:
+        got, stats = ext.eri_sym8_par(*args, tol, 3, "dynamic", 1)
+    else:
+        got, stats = ext.eri_sym8_par(*args, tol, 3, "steal")
+    assert (stats["computed"], stats["screened"]) == (computed, screened)
+    if tol == 0.05:
+        assert computed > 0 and screened > 0
+    np.testing.assert_allclose(got, ref, rtol=0, atol=1e-13)
+    np.testing.assert_array_equal(got, got.transpose(2, 3, 0, 1))
+    np.testing.assert_array_equal(got, got.transpose(1, 0, 2, 3))
+
+
 @need_rayon
 @pytest.mark.parametrize("threads", [1, 3])
 @pytest.mark.parametrize("mode", ["steal", "block"])
@@ -179,6 +209,16 @@ def test_rayon_eri_tensor(ref, threads, mode):
     G, info = rs.eri_sym8_par(*args_of("h2o"), screen=1e-12, threads=threads, mode=mode)
     np.testing.assert_allclose(G, ref("h2o")["ERI"], rtol=0, atol=1e-10)
     assert info["computed"] > 0
+
+
+@need_rayon
+def test_rayon_switch_thread_counts():
+    args = args_of("h2o")
+    ref = rs.eri_sym8_par(*args, threads=1)[0]
+    for threads in (3, 3, 2, 1):
+        got, stats = rs.eri_sym8_par(*args, threads=threads)
+        assert len(stats["busy"]) == threads
+        np.testing.assert_array_equal(got, ref)
 
 
 @need_rayon
